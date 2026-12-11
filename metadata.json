@@ -1,0 +1,8 @@
+{
+  "name": "Daily Time & Focus Log",
+  "description": "A responsive daily time tracking, interactive focus timer, and analytics application built with Gold, Blue, and White clarity.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
