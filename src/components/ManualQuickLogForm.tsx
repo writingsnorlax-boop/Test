@@ -5,14 +5,14 @@
  * What this feature is about:
  * Enables logging offline or retrospective activities (e.g., an afternoon
  * workout, sleep hours, or a reading block) directly into the daily time log
- * without running the live Focus Timer. Enforces strict validation preventing
- * 0-minute or blank entries.
+ * without running the live Focus Timer, with full English and Chinese support.
+ * Enforces strict validation preventing 0-minute or blank entries.
  *
  * Different Use Cases:
  * 1. Offline Activity Capture: User logs a 45-minute Workout at 07:30 with
- *    one click on "Add Entry".
+ *    one click on "Add Entry" / "添加记录".
  * 2. Zero-Minute Validation: Entering `0` (or negative/empty values) in
- *    Duration triggers an accessible inline error banner and prevents submission.
+ *    Duration triggers a localized inline error banner and prevents submission.
  * 3. Active Date Synchronization: Defaults its Date input to the Header's
  *    currently selected date whenever the user switches days.
  * ============================================================================
@@ -21,7 +21,12 @@
 import { AlertCircle, Plus, SlidersHorizontal } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { APP_CONFIG } from '../../config.ts';
-import type { CategoryItem, CreateTimeEntryInput } from '../types/timeLog.ts';
+import { getDisplayCategoryName, type Translations } from '../i18n/translations.ts';
+import type {
+  CategoryItem,
+  CreateTimeEntryInput,
+  LanguageCode,
+} from '../types/timeLog.ts';
 import {
   buildIsoRangeFromDateAndTime,
   getLocalTimeInputValue,
@@ -30,6 +35,8 @@ import {
 interface ManualQuickLogFormProps {
   selectedDate: string;
   categories: CategoryItem[];
+  language: LanguageCode;
+  t: Translations;
   onAddEntry: (payload: CreateTimeEntryInput) => Promise<void>;
   onOpenCategoryManager: () => void;
 }
@@ -37,6 +44,8 @@ interface ManualQuickLogFormProps {
 export function ManualQuickLogForm({
   selectedDate,
   categories,
+  language,
+  t,
   onAddEntry,
   onOpenCategoryManager,
 }: ManualQuickLogFormProps) {
@@ -68,7 +77,7 @@ export function ManualQuickLogForm({
 
     const trimmedTask = taskName.trim();
     if (!trimmedTask) {
-      setErrorMessage('Please enter a task description before adding an entry.');
+      setErrorMessage(t.manual.errTaskRequired);
       return;
     }
 
@@ -79,21 +88,17 @@ export function ManualQuickLogForm({
       !Number.isInteger(parsedDuration) ||
       parsedDuration < APP_CONFIG.validation.minDurationMinutes
     ) {
-      setErrorMessage(
-        'Duration must be at least 1 minute. 0-minute entries are not allowed.',
-      );
+      setErrorMessage(t.manual.errZeroMinutes);
       return;
     }
 
     if (parsedDuration > APP_CONFIG.validation.maxDurationMinutes) {
-      setErrorMessage(
-        `Duration cannot exceed ${APP_CONFIG.validation.maxDurationMinutes} minutes (24 hours) per entry.`,
-      );
+      setErrorMessage(t.manual.errMaxDuration(APP_CONFIG.validation.maxDurationMinutes));
       return;
     }
 
     if (!entryDate) {
-      setErrorMessage('Please choose a valid date.');
+      setErrorMessage(t.manual.errDateRequired);
       return;
     }
 
@@ -118,7 +123,7 @@ export function ManualQuickLogForm({
       setErrorMessage(null);
     } catch (error) {
       setErrorMessage(
-        error instanceof Error ? error.message : 'Unable to save entry.',
+        error instanceof Error ? error.message : t.manual.errUnableSave,
       );
     } finally {
       setIsSubmitting(false);
@@ -135,10 +140,10 @@ export function ManualQuickLogForm({
           id="manual-quick-log-heading"
           className="font-display text-lg font-bold text-[#0F172A] dark:text-[#F8FAFC]"
         >
-          Manual Quick-Log
+          {t.manual.heading}
         </h2>
         <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
-          Record offline workouts, sleep, meetings, or past sessions.
+          {t.manual.subheading}
         </p>
       </div>
 
@@ -150,7 +155,7 @@ export function ManualQuickLogForm({
                 htmlFor="manual-category"
                 className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
               >
-                Category
+                {t.manual.categoryLabel}
               </label>
               <button
                 type="button"
@@ -158,7 +163,7 @@ export function ManualQuickLogForm({
                 className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1D4ED8] hover:underline dark:text-[#FBBF24]"
               >
                 <SlidersHorizontal className="h-3 w-3" />
-                <span>Manage</span>
+                <span>{t.manual.manage}</span>
               </button>
             </div>
             <select
@@ -169,7 +174,7 @@ export function ManualQuickLogForm({
             >
               {categories.map((cat) => (
                 <option key={cat.id} value={cat.name}>
-                  {cat.name}
+                  {getDisplayCategoryName(cat.name, language)}
                 </option>
               ))}
             </select>
@@ -180,7 +185,7 @@ export function ManualQuickLogForm({
               htmlFor="manual-duration"
               className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300"
             >
-              Duration (minutes)
+              {t.manual.durationLabel}
             </label>
             <input
               id="manual-duration"
@@ -193,7 +198,7 @@ export function ManualQuickLogForm({
                 setDurationInput(e.target.value);
                 if (errorMessage) setErrorMessage(null);
               }}
-              placeholder="e.g., 45"
+              placeholder={t.manual.durationPlaceholder}
               className="h-11 w-full rounded-lg border border-slate-200 bg-white px-3.5 font-mono text-sm tabular-nums text-slate-900 placeholder:text-slate-400 transition-colors focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 focus:outline-none dark:border-[#243656] dark:bg-[#0D1626] dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-[#60A5FA]"
             />
           </div>
@@ -204,7 +209,7 @@ export function ManualQuickLogForm({
             htmlFor="manual-task-description"
             className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300"
           >
-            Task Description
+            {t.manual.taskLabel}
           </label>
           <input
             id="manual-task-description"
@@ -215,7 +220,7 @@ export function ManualQuickLogForm({
               setTaskName(e.target.value);
               if (errorMessage) setErrorMessage(null);
             }}
-            placeholder="e.g., Morning run, System design reading, Client sync"
+            placeholder={t.manual.taskPlaceholder}
             className="h-11 w-full rounded-lg border border-slate-200 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 focus:outline-none dark:border-[#243656] dark:bg-[#0D1626] dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-[#60A5FA]"
           />
         </div>
@@ -226,7 +231,7 @@ export function ManualQuickLogForm({
               htmlFor="manual-date"
               className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300"
             >
-              Date
+              {t.manual.dateLabel}
             </label>
             <input
               id="manual-date"
@@ -242,7 +247,7 @@ export function ManualQuickLogForm({
               htmlFor="manual-start-time"
               className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300"
             >
-              Start Time
+              {t.manual.startTimeLabel}
             </label>
             <input
               id="manual-start-time"
@@ -270,7 +275,7 @@ export function ManualQuickLogForm({
           className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#1E3A8A] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#1D4ED8] disabled:opacity-60 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8] dark:bg-[#F59E0B] dark:text-[#09101D] dark:hover:bg-[#FBBF24]"
         >
           <Plus className="h-4 w-4" />
-          <span>{isSubmitting ? 'Adding Entry...' : 'Add Entry'}</span>
+          <span>{isSubmitting ? t.manual.addingEntry : t.manual.addEntry}</span>
         </button>
       </form>
     </section>

@@ -3,19 +3,19 @@
  * FEATURE: Interactive Focus Timer Card (`src/components/FocusTimerCard.tsx`)
  * ============================================================================
  * What this feature is about:
- * Renders the primary Focus Timer interface styled in Gold, Blue, and White.
- * Lets the user choose an activity Category, type a specific Task Name, toggle
- * between Count-Up Stopwatch and Countdown Timer (25m Pomodoro or custom
- * minutes with a Web Audio completion chime), and control execution via Start,
- * Pause, and End & Log buttons.
+ * Renders the primary Focus Timer interface styled in Gold, Blue, and White
+ * with full English and Chinese localization. Lets the user choose an activity
+ * Category, type a specific Task Name, toggle between Count-Up Stopwatch and
+ * Countdown Timer (25m Pomodoro or custom minutes with a Web Audio completion
+ * chime), and control execution via Start, Pause, and End & Log buttons.
  *
  * Different Use Cases:
- * 1. Structured Pomodoro Focus: User selects "Work", enters "Draft architecture
- *    RFC", chooses 25m Countdown, clicks Start, and hears an audio chime + sees
- *    the session auto-logged on completion.
+ * 1. Structured Pomodoro Focus: User selects a category, enters a task name,
+ *    chooses 25m Countdown, clicks Start, and hears an audio chime + sees the
+ *    session auto-logged on completion.
  * 2. Open-Ended Stopwatch Tracking: User switches to Stopwatch tab to track
  *    an open-ended workout or study block, then clicks "End & Log" to persist
- *    elapsed minutes and start/end timestamps into SQLite.
+ *    elapsed minutes and start/end timestamps.
  * 3. Custom Duration & Chime Preview: User enters any custom minute value
  *    (1–480) or tests the chime tone before starting.
  * ============================================================================
@@ -24,7 +24,8 @@
 import { CheckCircle2, Pause, Play, RotateCcw, SlidersHorizontal, Volume2 } from 'lucide-react';
 import { useState } from 'react';
 import { APP_CONFIG } from '../../config.ts';
-import type { CategoryItem, TimerMode } from '../types/timeLog.ts';
+import { getDisplayCategoryName, type Translations } from '../i18n/translations.ts';
+import type { CategoryItem, LanguageCode, TimerMode } from '../types/timeLog.ts';
 import { playCompletionChime, unlockAudioContext } from '../utils/audioChime.ts';
 import { formatClockDisplay, formatIsoTimeShort } from '../utils/timeFormatting.ts';
 
@@ -32,6 +33,8 @@ interface FocusTimerCardProps {
   mode: TimerMode;
   category: string;
   categories: CategoryItem[];
+  language: LanguageCode;
+  t: Translations;
   taskName: string;
   countdownMinutes: number;
   isRunning: boolean;
@@ -56,6 +59,8 @@ export function FocusTimerCard({
   mode,
   category,
   categories,
+  language,
+  t,
   taskName,
   countdownMinutes,
   isRunning,
@@ -93,15 +98,17 @@ export function FocusTimerCard({
     onChangeCountdownMinutes(clamped);
   };
 
+  const displayCategory = getDisplayCategoryName(category, language);
+
   const statusText = isRunning
     ? startedAtIso
-      ? `Active session started at ${formatIsoTimeShort(startedAtIso)}`
-      : 'Session running'
+      ? t.timer.activeStartedAt(formatIsoTimeShort(startedAtIso))
+      : t.timer.sessionRunning
     : hasActiveProgress
-      ? `Paused · ${formatClockDisplay(elapsedSeconds)} elapsed`
+      ? t.timer.pausedElapsed(formatClockDisplay(elapsedSeconds))
       : mode === 'countdown'
-        ? `Ready for ${countdownMinutes}-minute countdown`
-        : 'Ready for open-ended stopwatch';
+        ? t.timer.readyCountdown(countdownMinutes)
+        : t.timer.readyStopwatch;
 
   return (
     <section
@@ -115,10 +122,10 @@ export function FocusTimerCard({
             id="focus-timer-heading"
             className="font-display text-lg font-bold text-[#0F172A] dark:text-[#F8FAFC]"
           >
-            Focus Timer
+            {t.timer.heading}
           </h2>
           <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
-            Track live sessions and automatically log time when ended.
+            {t.timer.subheading}
           </p>
         </div>
 
@@ -140,7 +147,7 @@ export function FocusTimerCard({
                 : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
             }`}
           >
-            Countdown Timer
+            {t.timer.countdownTab}
           </button>
           <button
             type="button"
@@ -154,7 +161,7 @@ export function FocusTimerCard({
                 : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
             }`}
           >
-            Count-Up Stopwatch
+            {t.timer.stopwatchTab}
           </button>
         </div>
       </div>
@@ -167,7 +174,7 @@ export function FocusTimerCard({
               htmlFor="timer-category"
               className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
             >
-              Category
+              {t.timer.categoryLabel}
             </label>
             <button
               type="button"
@@ -175,7 +182,7 @@ export function FocusTimerCard({
               className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1D4ED8] hover:underline dark:text-[#FBBF24]"
             >
               <SlidersHorizontal className="h-3 w-3" />
-              <span>Manage</span>
+              <span>{t.timer.manage}</span>
             </button>
           </div>
           <select
@@ -186,7 +193,7 @@ export function FocusTimerCard({
           >
             {categories.map((cat) => (
               <option key={cat.id} value={cat.name}>
-                {cat.name}
+                {getDisplayCategoryName(cat.name, language)}
               </option>
             ))}
           </select>
@@ -197,7 +204,7 @@ export function FocusTimerCard({
             htmlFor="timer-task-name"
             className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300"
           >
-            Specific Task Name
+            {t.timer.taskNameLabel}
           </label>
           <input
             id="timer-task-name"
@@ -205,7 +212,7 @@ export function FocusTimerCard({
             maxLength={APP_CONFIG.validation.maxTaskLength}
             value={taskName}
             onChange={(e) => onChangeTaskName(e.target.value)}
-            placeholder={`What are you focusing on? (e.g., ${category} sprint)`}
+            placeholder={t.timer.taskPlaceholder(displayCategory)}
             className="h-11 w-full rounded-lg border border-slate-200 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 focus:outline-none dark:border-[#243656] dark:bg-[#0D1626] dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-[#60A5FA]"
           />
         </div>
@@ -216,7 +223,7 @@ export function FocusTimerCard({
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-5 dark:border-[#1E2E4A]">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-              Duration:
+              {t.timer.durationPrefix}
             </span>
             {APP_CONFIG.timer.countdownPresetsMinutes.map((preset) => {
               const isSelected = countdownMinutes === preset;
@@ -232,14 +239,14 @@ export function FocusTimerCard({
                       : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-[#0A1120] dark:text-slate-300 dark:hover:bg-[#192844]'
                   }`}
                 >
-                  {preset}m
+                  {preset}{t.units.minShort}
                 </button>
               );
             })}
 
             <div className="flex items-center gap-1.5">
               <label htmlFor="custom-countdown-minutes" className="sr-only">
-                Custom countdown minutes
+                {t.timer.durationPrefix}
               </label>
               <input
                 id="custom-countdown-minutes"
@@ -258,7 +265,9 @@ export function FocusTimerCard({
                 }}
                 className="h-9 w-20 rounded-md border border-slate-200 bg-white px-2.5 text-center font-mono text-xs font-semibold tabular-nums text-slate-800 focus:border-[#1D4ED8] focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#243656] dark:bg-[#0D1626] dark:text-slate-100"
               />
-              <span className="text-xs text-slate-500 dark:text-slate-400">min</span>
+              <span className="text-xs text-slate-500 dark:text-slate-400">
+                {t.timer.minUnit}
+              </span>
             </div>
           </div>
 
@@ -269,10 +278,10 @@ export function FocusTimerCard({
               playCompletionChime();
             }}
             className="inline-flex h-9 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-[#1D4ED8] whitespace-nowrap dark:text-slate-400 dark:hover:bg-[#192844] dark:hover:text-[#FBBF24]"
-            title="Preview completion chime"
+            title={t.timer.testChimeTitle}
           >
             <Volume2 className="h-3.5 w-3.5" />
-            <span>Test Chime</span>
+            <span>{t.timer.testChime}</span>
           </button>
         </div>
       )}
@@ -317,7 +326,7 @@ export function FocusTimerCard({
             className="inline-flex h-11 min-w-[132px] items-center justify-center gap-2 rounded-lg bg-[#1D4ED8] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#1E40AF] disabled:opacity-60 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8] dark:bg-[#2563EB] dark:hover:bg-[#3B82F6]"
           >
             <Play className="h-4 w-4 fill-current" />
-            <span>{hasActiveProgress ? 'Resume' : 'Start'}</span>
+            <span>{hasActiveProgress ? t.timer.resume : t.timer.start}</span>
           </button>
         ) : (
           <button
@@ -327,7 +336,7 @@ export function FocusTimerCard({
             className="inline-flex h-11 min-w-[132px] items-center justify-center gap-2 rounded-lg bg-[#D97706] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#B45309] disabled:opacity-60 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D97706] dark:bg-[#F59E0B] dark:text-[#09101D] dark:hover:bg-[#FBBF24]"
           >
             <Pause className="h-4 w-4 fill-current" />
-            <span>Pause</span>
+            <span>{t.timer.pause}</span>
           </button>
         )}
 
@@ -338,7 +347,7 @@ export function FocusTimerCard({
           className="inline-flex h-11 min-w-[144px] items-center justify-center gap-2 rounded-lg border border-[#D97706]/50 bg-[#FEF3C7]/70 px-5 text-sm font-semibold text-[#92400E] transition-colors hover:bg-[#FDE68A]/80 disabled:opacity-60 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D97706] dark:border-[#FBBF24]/50 dark:bg-[#FBBF24]/15 dark:text-[#FDE68A] dark:hover:bg-[#FBBF24]/25"
         >
           <CheckCircle2 className="h-4 w-4" />
-          <span>{isLogging ? 'Saving...' : 'End & Log'}</span>
+          <span>{isLogging ? t.timer.saving : t.timer.endAndLog}</span>
         </button>
 
         {hasActiveProgress && (
@@ -346,11 +355,11 @@ export function FocusTimerCard({
             type="button"
             onClick={onDiscard}
             disabled={isLogging}
-            aria-label="Reset timer"
+            aria-label={t.timer.reset}
             className="inline-flex h-11 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-400 dark:border-[#243656] dark:bg-[#0D1626] dark:text-slate-300 dark:hover:bg-[#192844]"
           >
             <RotateCcw className="h-4 w-4" />
-            <span>Reset</span>
+            <span>{t.timer.reset}</span>
           </button>
         )}
       </div>

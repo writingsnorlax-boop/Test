@@ -4,10 +4,10 @@
  * ============================================================================
  * What this feature is about:
  * Compares time logged across the trailing 7 calendar days ending on the
- * currently selected date (`selectedDate - 6 days` through `selectedDate`).
- * Includes a 4-column weekly KPI strip (including Sleep and Workout 7-day
- * summaries), an interactive stacked SVG 7-day comparison bar chart, and a
- * category-by-category weekly breakdown table.
+ * currently selected date (`selectedDate - 6 days` through `selectedDate`) in
+ * both English and Chinese. Includes a 4-column weekly KPI strip (including
+ * Sleep and Workout 7-day summaries), an interactive stacked SVG 7-day
+ * comparison bar chart, and a category-by-category weekly breakdown table.
  *
  * Different Use Cases:
  * 1. Day-to-Day Trend Comparison: Visually compare how total hours and category
@@ -21,9 +21,11 @@
 
 import { useMemo, useState } from 'react';
 import { APP_CONFIG, getCategoryConfig } from '../../config.ts';
+import { getDisplayCategoryName, type Translations } from '../i18n/translations.ts';
 import type {
   CategoryItem,
   DailyComparisonBucket,
+  LanguageCode,
   TimeEntry,
 } from '../types/timeLog.ts';
 import {
@@ -37,6 +39,8 @@ interface WeeklyAnalyticsPanelProps {
   categories: CategoryItem[];
   isDark: boolean;
   isLoading: boolean;
+  language: LanguageCode;
+  t: Translations;
   onSelectDayFromChart: (dateStr: string) => void;
 }
 
@@ -55,14 +59,19 @@ function getCategoryColor(
   return isDark ? fallback.darkColor : fallback.lightColor;
 }
 
-function formatDayAxisLabels(dateStr: string): {
+function formatDayAxisLabels(
+  dateStr: string,
+  language: LanguageCode,
+): {
   shortWeekday: string;
   shortDate: string;
 } {
   const [y, m, d] = dateStr.split('-').map(Number);
   const dt = new Date(y || 2026, (m || 1) - 1, d || 1);
   return {
-    shortWeekday: dt.toLocaleDateString(undefined, { weekday: 'short' }),
+    shortWeekday: dt.toLocaleDateString(language === 'zh' ? 'zh-CN' : undefined, {
+      weekday: 'short',
+    }),
     shortDate: `${String(dt.getMonth() + 1).padStart(2, '0')}/${String(dt.getDate()).padStart(2, '0')}`,
   };
 }
@@ -73,6 +82,8 @@ export function WeeklyAnalyticsPanel({
   categories,
   isDark,
   isLoading,
+  language,
+  t,
   onSelectDayFromChart,
 }: WeeklyAnalyticsPanelProps) {
   const [hoveredDate, setHoveredDate] = useState<string | null>(null);
@@ -87,7 +98,7 @@ export function WeeklyAnalyticsPanel({
   const weeklyStats = useMemo(() => {
     const bucketMap = new Map<string, DailyComparisonBucket>();
     for (const dateStr of dayList) {
-      const labels = formatDayAxisLabels(dateStr);
+      const labels = formatDayAxisLabels(dateStr, language);
       bucketMap.set(dateStr, {
         date: dateStr,
         shortWeekday: labels.shortWeekday,
@@ -126,7 +137,6 @@ export function WeeklyAnalyticsPanel({
     );
     const maxHoursCeil = Math.max(4, Math.ceil(maxDayMinutes / 60));
 
-    // Sleep & Workout specific weekly comparisons
     const sleepCat = categories.find((c) => c.name.toLowerCase() === 'sleep');
     const workoutCat = categories.find((c) => c.name.toLowerCase() === 'workout');
 
@@ -139,7 +149,6 @@ export function WeeklyAnalyticsPanel({
     const workoutMinutes = workoutStats?.minutes ?? 0;
     const workoutActiveDays = workoutStats?.activeDays.size ?? 0;
 
-    // Build category rows (include all categories with logged minutes + any with targets)
     const rowSet = new Set<string>(Array.from(categoryTotals.keys()));
     for (const cat of categories) {
       if (cat.targetHours !== null && cat.targetHours > 0) {
@@ -189,7 +198,7 @@ export function WeeklyAnalyticsPanel({
       maxHoursCeil,
       categoryRows,
     };
-  }, [dayList, entries, categories, isDark]);
+  }, [dayList, entries, categories, isDark, language]);
 
   const hoveredBucket = hoveredDate
     ? weeklyStats.buckets.find((b) => b.date === hoveredDate) ?? null
@@ -209,10 +218,10 @@ export function WeeklyAnalyticsPanel({
             id="weekly-analytics-heading"
             className="font-display text-lg font-bold text-[#0F172A] dark:text-[#F8FAFC]"
           >
-            Last 7 Days Comparison
+            {t.weeklyAnalytics.heading}
           </h2>
           <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
-            Daily consistency, category balance, and target averages across 7 days.
+            {t.weeklyAnalytics.subheading}
           </p>
         </div>
         <span className="font-mono text-xs font-medium text-slate-500 tabular-nums dark:text-slate-400">
@@ -234,49 +243,49 @@ export function WeeklyAnalyticsPanel({
         <div className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 border-b border-slate-100 pb-5 lg:grid-cols-4 dark:border-[#1E2E4A]">
           <div>
             <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-              7-Day Total
+              {t.weeklyAnalytics.total7Day}
             </p>
             <p className="mt-1 font-mono text-2xl font-bold text-[#1E3A8A] tabular-nums dark:text-[#FBBF24]">
-              {formatDurationMinutes(weeklyStats.totalMinutes)}
+              {formatDurationMinutes(weeklyStats.totalMinutes, language)}
             </p>
             <p className="mt-0.5 font-mono text-xs text-slate-500 tabular-nums dark:text-slate-400">
-              {entries.length} sessions logged
+              {t.weeklyAnalytics.sessionsLogged(entries.length)}
             </p>
           </div>
 
           <div>
             <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-              Daily Average
+              {t.weeklyAnalytics.dailyAverage}
             </p>
             <p className="mt-1 font-mono text-2xl font-bold text-[#0F172A] tabular-nums dark:text-[#F8FAFC]">
-              {formatDurationMinutes(weeklyStats.dailyAvgMinutes)}
+              {formatDurationMinutes(weeklyStats.dailyAvgMinutes, language)}
             </p>
             <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-              per day over 7 days
+              {t.weeklyAnalytics.perDayOver7}
             </p>
           </div>
 
           <div>
             <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-              Sleep 7-Day Avg
+              {t.weeklyAnalytics.sleepAvg}
             </p>
             <p className="mt-1 font-mono text-2xl font-bold text-[#0F172A] tabular-nums dark:text-[#F8FAFC]">
-              {weeklyStats.sleepAvgHours}h
+              {weeklyStats.sleepAvgHours}{t.units.hourShort}
             </p>
             <p className="mt-0.5 font-mono text-xs text-slate-500 tabular-nums dark:text-slate-400">
-              vs {weeklyStats.sleepTargetHours}h daily target
+              {t.weeklyAnalytics.vsDailyTarget(weeklyStats.sleepTargetHours)}
             </p>
           </div>
 
           <div>
             <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-              Workouts (7 Days)
+              {t.weeklyAnalytics.workouts7Day}
             </p>
             <p className="mt-1 font-mono text-2xl font-bold text-[#D97706] tabular-nums dark:text-[#38BDF8]">
-              {formatDurationMinutes(weeklyStats.workoutMinutes)}
+              {formatDurationMinutes(weeklyStats.workoutMinutes, language)}
             </p>
             <p className="mt-0.5 font-mono text-xs text-slate-500 tabular-nums dark:text-slate-400">
-              {weeklyStats.workoutActiveDays}/7 days active
+              {t.weeklyAnalytics.daysActive(weeklyStats.workoutActiveDays)}
             </p>
           </div>
         </div>
@@ -286,12 +295,12 @@ export function WeeklyAnalyticsPanel({
       <div className="mt-6">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-display text-sm font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
-            Daily Totals Comparison
+            {t.weeklyAnalytics.dailyTotalsComparison}
           </h3>
           <span className="font-mono text-xs text-slate-500 tabular-nums dark:text-slate-400">
             {hoveredBucket
-              ? `${hoveredBucket.shortWeekday} ${hoveredBucket.shortDate} · ${formatDurationMinutes(hoveredBucket.totalMinutes)}`
-              : 'Click any bar to open that day'}
+              ? `${hoveredBucket.shortWeekday} ${hoveredBucket.shortDate} · ${formatDurationMinutes(hoveredBucket.totalMinutes, language)}`
+              : t.weeklyAnalytics.clickDayHint}
           </span>
         </div>
 
@@ -299,7 +308,7 @@ export function WeeklyAnalyticsPanel({
           <svg
             viewBox="0 0 560 220"
             role="img"
-            aria-label="Last 7 days stacked bar comparison chart"
+            aria-label={t.weeklyAnalytics.dailyTotalsComparison}
             className="h-auto min-w-[420px] w-full"
           >
             {/* Horizontal grid lines */}
@@ -325,7 +334,7 @@ export function WeeklyAnalyticsPanel({
                     fontSize="10"
                     fontFamily="JetBrains Mono, monospace"
                   >
-                    {hoursLabel}h
+                    {hoursLabel}{t.units.hourShort}
                   </text>
                 </g>
               );
@@ -365,7 +374,6 @@ export function WeeklyAnalyticsPanel({
                   onMouseLeave={() => setHoveredDate(null)}
                   onClick={() => onSelectDayFromChart(bucket.date)}
                 >
-                  {/* Hover hit region */}
                   <rect
                     x={x - 10}
                     y={24}
@@ -374,7 +382,6 @@ export function WeeklyAnalyticsPanel({
                     fill="transparent"
                   />
 
-                  {/* Subtle selection highlight column */}
                   {(isSelected || isHovered) && (
                     <rect
                       x={x - 5}
@@ -416,7 +423,6 @@ export function WeeklyAnalyticsPanel({
                     ))
                   )}
 
-                  {/* Day label */}
                   <text
                     x={x + barWidth / 2}
                     y={190}
@@ -456,23 +462,23 @@ export function WeeklyAnalyticsPanel({
       {/* Category Comparison Table (7 Days) */}
       <div className="mt-6 border-t border-slate-100 pt-5 dark:border-[#1E2E4A]">
         <h3 className="mb-3 font-display text-sm font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
-          7-Day Category Comparison
+          {t.weeklyAnalytics.categoryComparisonTitle}
         </h3>
 
         {weeklyStats.categoryRows.length === 0 ? (
           <p className="py-4 text-center text-xs text-slate-500 dark:text-slate-400">
-            No sessions recorded in this 7-day window yet.
+            {t.weeklyAnalytics.emptyWindow}
           </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[460px] text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200 text-slate-500 dark:border-[#1E2E4A] dark:text-slate-400">
-                  <th className="pb-2.5 font-semibold">Category</th>
-                  <th className="pb-2.5 text-right font-semibold">7-Day Total</th>
-                  <th className="pb-2.5 text-right font-semibold">Daily Avg</th>
-                  <th className="pb-2.5 text-right font-semibold">Share</th>
-                  <th className="pb-2.5 text-right font-semibold">Target Avg</th>
+                  <th className="pb-2.5 font-semibold">{t.weeklyAnalytics.colCategory}</th>
+                  <th className="pb-2.5 text-right font-semibold">{t.weeklyAnalytics.colTotal}</th>
+                  <th className="pb-2.5 text-right font-semibold">{t.weeklyAnalytics.colDailyAvg}</th>
+                  <th className="pb-2.5 text-right font-semibold">{t.weeklyAnalytics.colShare}</th>
+                  <th className="pb-2.5 text-right font-semibold">{t.weeklyAnalytics.colTargetAvg}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-[#1E2E4A]">
@@ -486,15 +492,15 @@ export function WeeklyAnalyticsPanel({
                           style={{ backgroundColor: row.color }}
                         />
                         <span className="font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
-                          {row.category}
+                          {getDisplayCategoryName(row.category, language)}
                         </span>
                       </div>
                     </td>
                     <td className="py-2.5 text-right font-mono font-semibold text-[#1E3A8A] tabular-nums dark:text-[#FBBF24]">
-                      {formatDurationMinutes(row.minutes)}
+                      {formatDurationMinutes(row.minutes, language)}
                     </td>
                     <td className="py-2.5 text-right font-mono text-slate-700 tabular-nums dark:text-slate-300">
-                      {formatDurationMinutes(row.dailyAvgMinutes)}/d
+                      {formatDurationMinutes(row.dailyAvgMinutes, language)}{t.weeklyAnalytics.perDaySuffix}
                     </td>
                     <td className="py-2.5 text-right font-mono text-slate-600 tabular-nums dark:text-slate-400">
                       {row.sharePct}%
@@ -508,7 +514,7 @@ export function WeeklyAnalyticsPanel({
                               : 'text-slate-600 dark:text-slate-300'
                           }
                         >
-                          {row.targetPct}% of {row.targetHours}h
+                          {t.weeklyAnalytics.ofTarget(row.targetPct ?? 0, row.targetHours)}
                         </span>
                       ) : (
                         <span className="text-slate-400 dark:text-slate-600">—</span>

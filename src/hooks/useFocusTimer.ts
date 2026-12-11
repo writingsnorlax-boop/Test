@@ -94,9 +94,16 @@ function getLocalDateFromIso(isoStr: string): string {
 export interface UseFocusTimerOptions {
   onCommitSession: (payload: CreateTimeEntryInput, completedAutomatically: boolean) => Promise<void>;
   onValidationError: (message: string) => void;
+  zeroSecondErrorMessage?: string;
+  buildFallbackTaskName?: (category: string) => string;
 }
 
-export function useFocusTimer({ onCommitSession, onValidationError }: UseFocusTimerOptions) {
+export function useFocusTimer({
+  onCommitSession,
+  onValidationError,
+  zeroSecondErrorMessage,
+  buildFallbackTaskName,
+}: UseFocusTimerOptions) {
   const [state, setState] = useState<PersistedTimerState>(loadPersistedState);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [isLogging, setIsLogging] = useState(false);
@@ -104,6 +111,10 @@ export function useFocusTimer({ onCommitSession, onValidationError }: UseFocusTi
   const completingRef = useRef(false);
   const onCommitRef = useRef(onCommitSession);
   onCommitRef.current = onCommitSession;
+  const fallbackTaskRef = useRef(buildFallbackTaskName);
+  fallbackTaskRef.current = buildFallbackTaskName;
+  const zeroErrRef = useRef(zeroSecondErrorMessage);
+  zeroErrRef.current = zeroSecondErrorMessage;
 
   // Persist timer state changes
   useEffect(() => {
@@ -168,7 +179,11 @@ export function useFocusTimer({ onCommitSession, onValidationError }: UseFocusTi
     const payload: CreateTimeEntryInput = {
       entryDate: getLocalDateFromIso(startIso),
       category: state.category,
-      taskName: state.taskName.trim() || `${state.category} Focus Session`,
+      taskName:
+        state.taskName.trim() ||
+        (fallbackTaskRef.current
+          ? fallbackTaskRef.current(state.category)
+          : `${state.category} Focus Session`),
       startTime: startIso,
       endTime: endIso,
       durationMinutes: Math.max(1, state.countdownMinutes),
@@ -273,7 +288,10 @@ export function useFocusTimer({ onCommitSession, onValidationError }: UseFocusTi
     const totalSeconds = Math.floor(totalMs / 1000);
 
     if (totalSeconds < 1) {
-      onValidationError('Start the timer before logging — 0-minute entries cannot be saved.');
+      onValidationError(
+        zeroErrRef.current ||
+          'Start the timer before logging — 0-minute entries cannot be saved.',
+      );
       return false;
     }
 
@@ -284,7 +302,11 @@ export function useFocusTimer({ onCommitSession, onValidationError }: UseFocusTi
     const payload: CreateTimeEntryInput = {
       entryDate: getLocalDateFromIso(startIso),
       category: state.category,
-      taskName: state.taskName.trim() || `${state.category} Focus Session`,
+      taskName:
+        state.taskName.trim() ||
+        (fallbackTaskRef.current
+          ? fallbackTaskRef.current(state.category)
+          : `${state.category} Focus Session`),
       startTime: startIso,
       endTime: endIso,
       durationMinutes,

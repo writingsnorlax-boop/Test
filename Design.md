@@ -12,8 +12,9 @@
 ## 2. Core Features
 
 ### A. Header & Global Controls (`src/components/HeaderBar.tsx`)
-- **App Title**: Displays **"Daily Time & Focus Log"** cleanly in the top bar.
-- **Date Selector**: Defaults to today's local calendar date (`YYYY-MM-DD`). Includes previous-day / next-day stepping controls, a native date picker, and a quick "Today" shortcut when viewing historical or future dates.
+- **App Title**: Displays **"Daily Time & Focus Log"** (English) or **"每日时间与专注记录"** (Chinese) cleanly in the top bar.
+- **Date Selector**: Defaults to today's local calendar date (`YYYY-MM-DD`). Includes previous-day / next-day stepping controls, a native date picker, localized friendly date indicator, and a quick "Today" shortcut when viewing historical or future dates.
+- **Chinese / English Language Toggle**: One-click button in both mobile and desktop header controls (`中文` / `EN`) switching the entire UI between English and Simplified Chinese while preserving canonical category keys and syncing `<html lang="...">` and `localStorage`.
 - **Light / Dark Mode Toggle**: Defaults to Dark Mode, switches `.dark` on `document.documentElement`, persists preference in `localStorage`, and avoids flash-of-unstyled-theme via an inline `<head>` bootstrap script in `index.html`.
 - **Export CSV Button**: Exports the currently viewed day's logged sessions into an RFC-4180 compliant `.csv` file (`daily-time-log-YYYY-MM-DD.csv`) with UTF-8 BOM compatibility and formula-injection sanitization.
 
@@ -68,10 +69,12 @@
 | `src/utils/csvExport.ts` | Client-side CSV serializer and file download helper |
 | `src/services/timeLogApi.ts` | Typed `fetch` wrapper for `/api/entries` and `/api/entries/range` endpoints |
 | `src/services/categoriesApi.ts` | Typed `fetch` wrapper for `/api/categories` endpoints |
+| `src/i18n/translations.ts` | Bilingual (`en` / `zh`) UI dictionary and default category name/description display helpers |
+| `src/hooks/useLanguage.ts` | Chinese / English language state, `localStorage` persistence, and `<html lang>` sync |
 | `src/hooks/useTheme.ts` | Light/Dark theme persistence and DOM class toggle |
 | `src/hooks/useToast.ts` | Toast notification queue and auto-dismiss timer |
 | `src/hooks/useFocusTimer.ts` | Stopwatch & Countdown engine with drift-free wall-clock timing |
-| `src/components/HeaderBar.tsx` | Top navigation bar with title, date selector, theme toggle, and CSV export |
+| `src/components/HeaderBar.tsx` | Top navigation bar with title, date selector, Chinese/English toggle, theme toggle, and CSV export |
 | `src/components/FocusTimerCard.tsx` | Interactive focus timer UI with dynamic categories, mode tabs, presets, and transport controls |
 | `src/components/ManualQuickLogForm.tsx` | Offline quick-log form with dynamic categories and strict >0 minute validation |
 | `src/components/CategoryManagerModal.tsx` | Modal for adding/editing categories, colors, and daily target hours |

@@ -3,15 +3,14 @@
  * FEATURE: Daily Analytics & Charts (`src/components/DailyAnalyticsPanel.tsx`)
  * ============================================================================
  * What this feature is about:
- * Computes and visualizes daily time-tracking analytics for the selected date.
- * Features a 4-column KPI summary strip, an interactive SVG Category
- * Breakdown Donut Chart, and a responsive Hourly Activity Distribution Bar
- * Chart styled in the Gold, Blue, and White palette.
+ * Computes and visualizes daily time-tracking analytics for the selected date
+ * in both English and Chinese. Features a 4-column KPI summary strip, an
+ * interactive SVG Category Breakdown Donut Chart, and a responsive Hourly
+ * Activity Distribution Bar Chart styled in the Gold, Blue, and White palette.
  *
  * Different Use Cases:
  * 1. Daily Summary Metrics: Shows Total Logged Time, Focus vs. Manual session
- *    count, Top Category, and 24-hour / 8-hour focus target coverage using
- *    tabular numerals (`tabular-nums`).
+ *    count, Top Category, and daily focus target coverage.
  * 2. Category Balance Inspection: Hovering or tapping a category slice or row
  *    highlights that category's exact share and total minutes.
  * 3. Hourly Rhythm Analysis: Distributes each logged session across the hours
@@ -21,10 +20,12 @@
 
 import { useMemo, useState } from 'react';
 import { APP_CONFIG, getCategoryConfig } from '../../config.ts';
+import { getDisplayCategoryName, type Translations } from '../i18n/translations.ts';
 import type {
   CategoryBreakdownItem,
   CategoryItem,
   HourlyBucket,
+  LanguageCode,
   TimeEntry,
 } from '../types/timeLog.ts';
 import { formatDurationMinutes } from '../utils/timeFormatting.ts';
@@ -34,6 +35,8 @@ interface DailyAnalyticsPanelProps {
   categories: CategoryItem[];
   isDark: boolean;
   isLoading: boolean;
+  language: LanguageCode;
+  t: Translations;
 }
 
 function resolveCategoryColors(
@@ -65,7 +68,6 @@ function computeHourlyDistribution(entries: TimeEntry[]): HourlyBucket[] {
 
     let remaining = duration;
     let cursorMs = startMs;
-    // Distribute session minutes across spanned local hours (capped at 24h)
     let safetySteps = 0;
     while (remaining > 0 && safetySteps < 26) {
       const cursorDate = new Date(cursorMs);
@@ -91,6 +93,8 @@ export function DailyAnalyticsPanel({
   categories,
   isDark,
   isLoading,
+  language,
+  t,
 }: DailyAnalyticsPanelProps) {
   const [hoveredCategory, setHoveredCategory] = useState<string | null>(null);
   const [hoveredHour, setHoveredHour] = useState<number | null>(null);
@@ -143,7 +147,6 @@ export function DailyAnalyticsPanel({
     };
   }, [entries, categories]);
 
-  // Donut SVG geometry
   const donutSize = 200;
   const center = donutSize / 2;
   const radius = 74;
@@ -184,18 +187,18 @@ export function DailyAnalyticsPanel({
             id="daily-analytics-heading"
             className="font-display text-lg font-bold text-[#0F172A] dark:text-[#F8FAFC]"
           >
-            Daily Analytics
+            {t.dailyAnalytics.heading}
           </h2>
           <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
-            Category distribution and hourly activity for the selected date.
+            {t.dailyAnalytics.subheading}
           </p>
         </div>
         <span className="text-xs font-medium text-slate-500 tabular-nums dark:text-slate-400">
-          Target benchmark: {APP_CONFIG.defaults.dailyTargetHours}h logged
+          {t.dailyAnalytics.targetBenchmark(APP_CONFIG.defaults.dailyTargetHours)}
         </span>
       </div>
 
-      {/* 4-Column KPI Strip (flat divider layout, zero nested card clutter) */}
+      {/* 4-Column KPI Strip */}
       {isLoading ? (
         <div className="mt-5 grid grid-cols-2 gap-4 border-b border-slate-100 pb-5 lg:grid-cols-4 dark:border-[#1E2E4A]">
           {[0, 1, 2, 3].map((slot) => (
@@ -209,51 +212,53 @@ export function DailyAnalyticsPanel({
         <div className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 border-b border-slate-100 pb-5 lg:grid-cols-4 dark:border-[#1E2E4A]">
           <div>
             <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-              Total Logged Time
+              {t.dailyAnalytics.totalLoggedTime}
             </p>
             <p className="mt-1 font-mono text-2xl font-bold text-[#1E3A8A] tabular-nums dark:text-[#FBBF24]">
-              {formatDurationMinutes(analytics.totalMinutes)}
+              {formatDurationMinutes(analytics.totalMinutes, language)}
             </p>
             <p className="mt-0.5 font-mono text-xs text-slate-500 tabular-nums dark:text-slate-400">
-              {analytics.totalMinutes} minutes total
+              {t.dailyAnalytics.minutesTotal(analytics.totalMinutes)}
             </p>
           </div>
 
           <div>
             <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-              Logged Sessions
+              {t.dailyAnalytics.loggedSessions}
             </p>
             <p className="mt-1 font-mono text-2xl font-bold text-[#0F172A] tabular-nums dark:text-[#F8FAFC]">
               {entries.length}
             </p>
             <p className="mt-0.5 text-xs text-slate-500 tabular-nums dark:text-slate-400">
-              {analytics.timerCount} timer · {analytics.manualCount} manual
+              {t.dailyAnalytics.timerVsManual(analytics.timerCount, analytics.manualCount)}
             </p>
           </div>
 
           <div>
             <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-              Top Category
+              {t.dailyAnalytics.topCategory}
             </p>
             <p className="mt-1 truncate font-display text-xl font-bold text-[#0F172A] dark:text-[#F8FAFC]">
-              {analytics.topCategory ? analytics.topCategory.category : '—'}
+              {analytics.topCategory
+                ? getDisplayCategoryName(analytics.topCategory.category, language)
+                : '—'}
             </p>
             <p className="mt-0.5 font-mono text-xs text-slate-500 tabular-nums dark:text-slate-400">
               {analytics.topCategory
-                ? `${formatDurationMinutes(analytics.topCategory.minutes)} (${analytics.topCategory.percentage}%)`
-                : 'No entries yet'}
+                ? `${formatDurationMinutes(analytics.topCategory.minutes, language)} (${analytics.topCategory.percentage}%)`
+                : t.dailyAnalytics.noEntriesYet}
             </p>
           </div>
 
           <div>
             <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-              Daily Focus Goal
+              {t.dailyAnalytics.dailyFocusGoal}
             </p>
             <p className="mt-1 font-mono text-2xl font-bold text-[#D97706] tabular-nums dark:text-[#60A5FA]">
               {analytics.focusTargetPct}%
             </p>
             <p className="mt-0.5 font-mono text-xs text-slate-500 tabular-nums dark:text-slate-400">
-              of {APP_CONFIG.defaults.dailyTargetHours}h daily target
+              {t.dailyAnalytics.ofDailyTarget(APP_CONFIG.defaults.dailyTargetHours)}
             </p>
           </div>
         </div>
@@ -263,10 +268,10 @@ export function DailyAnalyticsPanel({
       {entries.length === 0 && !isLoading ? (
         <div className="py-10 text-center">
           <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
-            Charts will populate automatically once you log your first session for this date.
+            {t.dailyAnalytics.emptyTitle}
           </p>
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            Start the Focus Timer or use Manual Quick-Log to record time.
+            {t.dailyAnalytics.emptyHint}
           </p>
         </div>
       ) : (
@@ -275,10 +280,10 @@ export function DailyAnalyticsPanel({
           <div className="lg:col-span-5">
             <div className="mb-3 flex items-center justify-between">
               <h3 className="font-display text-sm font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
-                Category Breakdown
+                {t.dailyAnalytics.categoryBreakdown}
               </h3>
               <span className="font-mono text-xs text-slate-500 tabular-nums dark:text-slate-400">
-                {analytics.breakdown.length} active
+                {t.dailyAnalytics.activeCount(analytics.breakdown.length)}
               </span>
             </div>
 
@@ -289,7 +294,7 @@ export function DailyAnalyticsPanel({
                   height={donutSize}
                   viewBox={`0 0 ${donutSize} ${donutSize}`}
                   role="img"
-                  aria-label="Category breakdown donut chart"
+                  aria-label={t.dailyAnalytics.categoryBreakdown}
                   className="-rotate-90"
                 >
                   <circle
@@ -329,12 +334,14 @@ export function DailyAnalyticsPanel({
                 {/* Center Readout */}
                 <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
                   <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                    {activeCategoryDetail ? activeCategoryDetail.category : 'Total'}
+                    {activeCategoryDetail
+                      ? getDisplayCategoryName(activeCategoryDetail.category, language)
+                      : t.dailyAnalytics.totalLabel}
                   </span>
                   <span className="font-mono text-lg font-bold text-[#0F172A] tabular-nums dark:text-[#F8FAFC]">
                     {activeCategoryDetail
-                      ? formatDurationMinutes(activeCategoryDetail.minutes)
-                      : formatDurationMinutes(analytics.totalMinutes)}
+                      ? formatDurationMinutes(activeCategoryDetail.minutes, language)
+                      : formatDurationMinutes(analytics.totalMinutes, language)}
                   </span>
                   {activeCategoryDetail && (
                     <span className="font-mono text-[11px] font-semibold text-[#D97706] tabular-nums dark:text-[#FBBF24]">
@@ -365,10 +372,12 @@ export function DailyAnalyticsPanel({
                           backgroundColor: isDark ? item.darkColor : item.lightColor,
                         }}
                       />
-                      <span className="truncate font-medium">{item.category}</span>
+                      <span className="truncate font-medium">
+                        {getDisplayCategoryName(item.category, language)}
+                      </span>
                     </div>
                     <div className="shrink-0 font-mono tabular-nums text-slate-600 dark:text-slate-300">
-                      <span>{formatDurationMinutes(item.minutes)}</span>
+                      <span>{formatDurationMinutes(item.minutes, language)}</span>
                       <span className="mx-1.5 text-slate-300 dark:text-slate-600">·</span>
                       <span className="font-semibold">{item.percentage}%</span>
                     </div>
@@ -382,12 +391,15 @@ export function DailyAnalyticsPanel({
           <div className="lg:col-span-7">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h3 className="font-display text-sm font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
-                Hourly Activity Distribution
+                {t.dailyAnalytics.hourlyDistribution}
               </h3>
               <span className="font-mono text-xs text-slate-500 tabular-nums dark:text-slate-400">
                 {activeHourDetail
-                  ? `${activeHourDetail.label}:00 · ${activeHourDetail.totalMinutes}m logged`
-                  : 'Hover bar to inspect hour'}
+                  ? t.dailyAnalytics.hourLoggedSummary(
+                      activeHourDetail.label,
+                      activeHourDetail.totalMinutes,
+                    )
+                  : t.dailyAnalytics.hoverHourHint}
               </span>
             </div>
 
@@ -395,7 +407,7 @@ export function DailyAnalyticsPanel({
               <svg
                 viewBox="0 0 560 190"
                 role="img"
-                aria-label="Hourly activity distribution bar chart"
+                aria-label={t.dailyAnalytics.hourlyDistribution}
                 className="h-auto min-w-[420px] w-full"
               >
                 {/* Horizontal grid guidelines */}
@@ -421,7 +433,7 @@ export function DailyAnalyticsPanel({
                         fontSize="10"
                         fontFamily="JetBrains Mono, monospace"
                       >
-                        {labelVal}m
+                        {labelVal}{t.units.minShort}
                       </text>
                     </g>
                   );
@@ -439,7 +451,6 @@ export function DailyAnalyticsPanel({
                   const y = 152 - height;
                   const isHovered = hoveredHour === bucket.hour;
 
-                  // Pick dominant category color for that hour, or subtle track if 0
                   let fillColor = isDark ? '#1A2742' : '#E2E8F0';
                   if (bucket.totalMinutes > 0) {
                     const topCat = Object.entries(bucket.byCategory).sort(

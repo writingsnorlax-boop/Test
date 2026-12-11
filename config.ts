@@ -65,6 +65,7 @@ export const APP_CONFIG = {
   apiBasePath: '/api',
   storageKeys: {
     theme: 'dtfl_theme',
+    language: 'dtfl_language',
     activeTimerSession: 'dtfl_active_timer_v1',
   },
   timer: {
@@ -96,6 +97,7 @@ export const APP_CONFIG = {
   },
   defaults: {
     theme: 'dark' as const,
+    language: 'en' as const,
     category: 'Work',
     manualDurationMinutes: 30,
     dailyTargetHours: 8,

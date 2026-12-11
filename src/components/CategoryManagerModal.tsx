@@ -6,13 +6,13 @@
  * Provides a dedicated modal workspace for creating custom categories, editing
  * existing category names/descriptions/colors, deleting unused custom
  * categories, and configuring daily target hours (e.g., 8h for Sleep, 1h for
- * Workout, or custom targets for any category).
+ * Workout, or custom targets for any category) with full English and Chinese
+ * localization.
  *
  * Different Use Cases:
- * 1. Add Custom Category: User creates a new category such as "Deep Reading"
- *    or "Side Project" with a chosen Gold/Blue swatch and optional daily target.
- * 2. Edit Existing Category: User renames a category (updating linked log
- *    entries seamlessly in SQLite) or changes its chart color.
+ * 1. Add Custom Category: User creates a new category with a chosen Gold/Blue
+ *    swatch and optional daily target.
+ * 2. Edit Existing Category: User renames a category or changes its chart color.
  * 3. Configure Sleep & Workout Targets: Adjusts daily hour goals for Sleep,
  *    Workout, or any category and reflects updates immediately on progress bars.
  * ============================================================================
@@ -21,15 +21,23 @@
 import { AlertCircle, Check, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { APP_CONFIG, CATEGORY_COLOR_PALETTE } from '../../config.ts';
+import {
+  getDisplayCategoryDescription,
+  getDisplayCategoryName,
+  type Translations,
+} from '../i18n/translations.ts';
 import type {
   CategoryItem,
   CreateCategoryInput,
+  LanguageCode,
   UpdateCategoryInput,
 } from '../types/timeLog.ts';
 
 interface CategoryManagerModalProps {
   isOpen: boolean;
   isDark: boolean;
+  language: LanguageCode;
+  t: Translations;
   categories: CategoryItem[];
   onClose: () => void;
   onCreateCategory: (input: CreateCategoryInput) => Promise<void>;
@@ -40,6 +48,8 @@ interface CategoryManagerModalProps {
 export function CategoryManagerModal({
   isOpen,
   isDark,
+  language,
+  t,
   categories,
   onClose,
   onCreateCategory,
@@ -83,7 +93,7 @@ export function CategoryManagerModal({
 
     const trimmed = newName.trim();
     if (!trimmed) {
-      setFormError('Category name is required.');
+      setFormError(t.categoryModal.errNameRequired);
       return;
     }
 
@@ -96,7 +106,7 @@ export function CategoryManagerModal({
         num > APP_CONFIG.validation.maxTargetHours
       ) {
         setFormError(
-          `Target hours must be between 0.1 and ${APP_CONFIG.validation.maxTargetHours} hours (or leave blank).`,
+          t.categoryModal.errTargetRange(APP_CONFIG.validation.maxTargetHours),
         );
         return;
       }
@@ -121,7 +131,7 @@ export function CategoryManagerModal({
       setNewTargetHours('');
     } catch (error) {
       setFormError(
-        error instanceof Error ? error.message : 'Unable to create category.',
+        error instanceof Error ? error.message : t.categoryModal.errUnableCreate,
       );
     } finally {
       setIsCreating(false);
@@ -146,7 +156,7 @@ export function CategoryManagerModal({
   const saveEdit = async (cat: CategoryItem) => {
     const trimmed = editName.trim();
     if (!trimmed) {
-      setEditError('Category name cannot be empty.');
+      setEditError(t.categoryModal.errNameEmpty);
       return;
     }
 
@@ -159,7 +169,7 @@ export function CategoryManagerModal({
         num > APP_CONFIG.validation.maxTargetHours
       ) {
         setEditError(
-          `Target hours must be between 0.1 and ${APP_CONFIG.validation.maxTargetHours} hours (or blank).`,
+          t.categoryModal.errTargetRange(APP_CONFIG.validation.maxTargetHours),
         );
         return;
       }
@@ -179,7 +189,7 @@ export function CategoryManagerModal({
       setEditError(null);
     } catch (error) {
       setEditError(
-        error instanceof Error ? error.message : 'Unable to update category.',
+        error instanceof Error ? error.message : t.categoryModal.errUnableUpdate,
       );
     } finally {
       setBusyId(null);
@@ -193,7 +203,7 @@ export function CategoryManagerModal({
       await onDeleteCategory(cat.id);
     } catch (error) {
       setFormError(
-        error instanceof Error ? error.message : 'Unable to delete category.',
+        error instanceof Error ? error.message : t.categoryModal.errUnableDelete,
       );
     } finally {
       setBusyId(null);
@@ -220,17 +230,17 @@ export function CategoryManagerModal({
               id="category-manager-title"
               className="font-display text-lg font-bold text-[#0F172A] dark:text-[#F8FAFC]"
             >
-              Manage Categories & Daily Targets
+              {t.categoryModal.title}
             </h2>
             <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-              Add custom categories, rename existing ones, or set daily target hours (e.g., Sleep, Workout).
+              {t.categoryModal.subtitle}
             </p>
           </div>
 
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close category manager"
+            aria-label={t.categoryModal.closeAria}
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-[#1E2E4A] dark:hover:text-slate-100"
           >
             <X className="h-5 w-5" />
@@ -242,7 +252,7 @@ export function CategoryManagerModal({
           {/* Add New Category Form */}
           <form onSubmit={handleCreateSubmit} noValidate className="space-y-4 border-b border-slate-100 pb-6 dark:border-[#1E2E4A]">
             <h3 className="font-display text-sm font-semibold text-[#1E3A8A] dark:text-[#FBBF24]">
-              Add New Category
+              {t.categoryModal.addHeading}
             </h3>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
@@ -251,7 +261,7 @@ export function CategoryManagerModal({
                   htmlFor="new-cat-name"
                   className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300"
                 >
-                  Category Name
+                  {t.categoryModal.nameLabel}
                 </label>
                 <input
                   id="new-cat-name"
@@ -262,7 +272,7 @@ export function CategoryManagerModal({
                     setNewName(e.target.value);
                     if (formError) setFormError(null);
                   }}
-                  placeholder="e.g., Reading, Side Project"
+                  placeholder={t.categoryModal.namePlaceholder}
                   className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#1D4ED8] focus:outline-none dark:border-[#243656] dark:bg-[#0D1626] dark:text-slate-100 dark:placeholder:text-slate-500"
                 />
               </div>
@@ -272,7 +282,7 @@ export function CategoryManagerModal({
                   htmlFor="new-cat-desc"
                   className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300"
                 >
-                  Description (optional)
+                  {t.categoryModal.descLabel}
                 </label>
                 <input
                   id="new-cat-desc"
@@ -280,7 +290,7 @@ export function CategoryManagerModal({
                   maxLength={100}
                   value={newDescription}
                   onChange={(e) => setNewDescription(e.target.value)}
-                  placeholder="Short note"
+                  placeholder={t.categoryModal.descPlaceholder}
                   className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#1D4ED8] focus:outline-none dark:border-[#243656] dark:bg-[#0D1626] dark:text-slate-100 dark:placeholder:text-slate-500"
                 />
               </div>
@@ -290,7 +300,7 @@ export function CategoryManagerModal({
                   htmlFor="new-cat-target"
                   className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300"
                 >
-                  Daily Target (hrs)
+                  {t.categoryModal.targetLabel}
                 </label>
                 <input
                   id="new-cat-target"
@@ -300,7 +310,7 @@ export function CategoryManagerModal({
                   max={APP_CONFIG.validation.maxTargetHours}
                   value={newTargetHours}
                   onChange={(e) => setNewTargetHours(e.target.value)}
-                  placeholder="Optional"
+                  placeholder={t.categoryModal.targetOptional}
                   className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 font-mono text-sm tabular-nums text-slate-900 placeholder:text-slate-400 focus:border-[#1D4ED8] focus:outline-none dark:border-[#243656] dark:bg-[#0D1626] dark:text-slate-100 dark:placeholder:text-slate-500"
                 />
               </div>
@@ -309,7 +319,7 @@ export function CategoryManagerModal({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs font-medium text-slate-600 dark:text-slate-400">
-                  Color:
+                  {t.categoryModal.colorLabel}
                 </span>
                 {CATEGORY_COLOR_PALETTE.map((swatch) => {
                   const selected = newSwatchId === swatch.id;
@@ -318,7 +328,7 @@ export function CategoryManagerModal({
                       key={swatch.id}
                       type="button"
                       onClick={() => setNewSwatchId(swatch.id)}
-                      aria-label={`Select ${swatch.label}`}
+                      aria-label={swatch.label}
                       title={swatch.label}
                       className={`flex h-7 w-7 items-center justify-center rounded-full transition-transform ${
                         selected
@@ -341,7 +351,7 @@ export function CategoryManagerModal({
                 className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-[#1D4ED8] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#1E40AF] disabled:opacity-60 whitespace-nowrap dark:bg-[#F59E0B] dark:text-[#09101D] dark:hover:bg-[#FBBF24]"
               >
                 <Plus className="h-4 w-4" />
-                <span>{isCreating ? 'Adding...' : 'Add Category'}</span>
+                <span>{isCreating ? t.categoryModal.addingButton : t.categoryModal.addButton}</span>
               </button>
             </div>
 
@@ -359,13 +369,15 @@ export function CategoryManagerModal({
           {/* Existing Categories List */}
           <div>
             <h3 className="mb-3 font-display text-sm font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
-              Existing Categories ({categories.length})
+              {t.categoryModal.existingHeading(categories.length)}
             </h3>
 
             <div className="divide-y divide-slate-100 dark:divide-[#1E2E4A]">
               {categories.map((cat) => {
                 const isEditing = editingId === cat.id;
                 const isBusy = busyId === cat.id;
+                const displayName = getDisplayCategoryName(cat.name, language);
+                const displayDesc = getDisplayCategoryDescription(cat.description, language);
 
                 if (isEditing) {
                   return (
@@ -373,7 +385,7 @@ export function CategoryManagerModal({
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
                         <div className="sm:col-span-5">
                           <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-400">
-                            Name
+                            {t.categoryModal.editName}
                           </label>
                           <input
                             type="text"
@@ -386,7 +398,7 @@ export function CategoryManagerModal({
 
                         <div className="sm:col-span-4">
                           <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-400">
-                            Description
+                            {t.categoryModal.editDesc}
                           </label>
                           <input
                             type="text"
@@ -398,7 +410,7 @@ export function CategoryManagerModal({
 
                         <div className="sm:col-span-3">
                           <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-400">
-                            Daily Target (hrs)
+                            {t.categoryModal.editTarget}
                           </label>
                           <input
                             type="number"
@@ -407,7 +419,7 @@ export function CategoryManagerModal({
                             max={APP_CONFIG.validation.maxTargetHours}
                             value={editTargetHours}
                             onChange={(e) => setEditTargetHours(e.target.value)}
-                            placeholder="None"
+                            placeholder={t.categoryModal.editTargetPlaceholder}
                             className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 font-mono text-xs tabular-nums text-slate-900 dark:border-[#243656] dark:bg-[#0D1626] dark:text-slate-100"
                           />
                         </div>
@@ -426,7 +438,7 @@ export function CategoryManagerModal({
                                   setEditLightColor(swatch.lightColor);
                                   setEditDarkColor(swatch.darkColor);
                                 }}
-                                aria-label={`Set color ${swatch.label}`}
+                                aria-label={swatch.label}
                                 className={`flex h-6 w-6 items-center justify-center rounded-full ${
                                   selected
                                     ? 'ring-2 ring-[#1D4ED8] ring-offset-1 dark:ring-[#FBBF24] dark:ring-offset-[#111B2E]'
@@ -451,7 +463,7 @@ export function CategoryManagerModal({
                             disabled={isBusy}
                             className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-200 px-2.5 text-xs font-medium text-slate-600 hover:bg-slate-50 dark:border-[#243656] dark:text-slate-300 dark:hover:bg-[#192844]"
                           >
-                            Cancel
+                            {t.categoryModal.cancel}
                           </button>
                           <button
                             type="button"
@@ -460,7 +472,7 @@ export function CategoryManagerModal({
                             className="inline-flex h-8 items-center gap-1 rounded-md bg-[#1D4ED8] px-3 text-xs font-semibold text-white hover:bg-[#1E40AF] dark:bg-[#F59E0B] dark:text-[#09101D]"
                           >
                             <Check className="h-3.5 w-3.5" />
-                            <span>Save</span>
+                            <span>{t.categoryModal.save}</span>
                           </button>
                         </div>
                       </div>
@@ -490,7 +502,7 @@ export function CategoryManagerModal({
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-x-2 text-sm">
                           <span className="font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
-                            {cat.name}
+                            {displayName}
                           </span>
                           {cat.targetHours !== null && (
                             <>
@@ -498,14 +510,14 @@ export function CategoryManagerModal({
                                 ·
                               </span>
                               <span className="font-mono text-xs font-semibold text-[#D97706] tabular-nums dark:text-[#FBBF24]">
-                                {cat.targetHours}h/day target
+                                {t.categoryModal.targetPerDay(cat.targetHours)}
                               </span>
                             </>
                           )}
                         </div>
-                        {cat.description && (
+                        {displayDesc && (
                           <p className="truncate text-xs text-slate-500 dark:text-slate-400">
-                            {cat.description}
+                            {displayDesc}
                           </p>
                         )}
                       </div>
@@ -516,7 +528,7 @@ export function CategoryManagerModal({
                         type="button"
                         onClick={() => beginEdit(cat)}
                         disabled={isBusy}
-                        aria-label={`Edit ${cat.name}`}
+                        aria-label={`Edit ${displayName}`}
                         className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-[#1D4ED8] dark:hover:bg-[#192844] dark:hover:text-[#60A5FA]"
                       >
                         <Pencil className="h-4 w-4" />
@@ -526,7 +538,7 @@ export function CategoryManagerModal({
                           type="button"
                           onClick={() => void handleDelete(cat)}
                           disabled={isBusy}
-                          aria-label={`Delete ${cat.name}`}
+                          aria-label={`Delete ${displayName}`}
                           className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/50 dark:hover:text-red-400"
                         >
                           <Trash2 className="h-4 w-4" />

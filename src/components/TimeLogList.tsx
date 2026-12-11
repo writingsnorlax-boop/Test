@@ -3,10 +3,10 @@
  * FEATURE: Daily Time Log Session Ledger (`src/components/TimeLogList.tsx`)
  * ============================================================================
  * What this feature is about:
- * Displays all Focus Timer and Manual Quick-Log sessions persisted in SQLite
- * for the selected calendar date. Supports client-side search, category
- * filtering, inline editing (with 0-minute validation), deletion, loading
- * skeletons, and an actionable empty state.
+ * Displays all Focus Timer and Manual Quick-Log sessions persisted for the
+ * selected calendar date in both English and Chinese. Supports client-side
+ * search, category filtering, inline editing (with 0-minute validation),
+ * deletion, loading skeletons, and an actionable empty state.
  *
  * Different Use Cases:
  * 1. Chronological Audit: Reviews every task completed throughout the day
@@ -22,7 +22,13 @@
 import { AlertCircle, Check, Pencil, Search, Trash2, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { APP_CONFIG, getCategoryConfig } from '../../config.ts';
-import type { CategoryItem, TimeEntry, UpdateTimeEntryInput } from '../types/timeLog.ts';
+import { getDisplayCategoryName, type Translations } from '../i18n/translations.ts';
+import type {
+  CategoryItem,
+  LanguageCode,
+  TimeEntry,
+  UpdateTimeEntryInput,
+} from '../types/timeLog.ts';
 import {
   buildIsoRangeFromDateAndTime,
   formatDurationMinutes,
@@ -35,6 +41,8 @@ interface TimeLogListProps {
   categories: CategoryItem[];
   isLoading: boolean;
   isDark: boolean;
+  language: LanguageCode;
+  t: Translations;
   selectedDate: string;
   onUpdateEntry: (id: string, updates: UpdateTimeEntryInput) => Promise<void>;
   onDeleteEntry: (id: string) => Promise<void>;
@@ -46,6 +54,8 @@ export function TimeLogList({
   categories,
   isLoading,
   isDark,
+  language,
+  t,
   selectedDate,
   onUpdateEntry,
   onDeleteEntry,
@@ -91,7 +101,7 @@ export function TimeLogList({
   const saveEdit = async (entry: TimeEntry) => {
     const trimmedTask = editTaskName.trim();
     if (!trimmedTask) {
-      setEditError('Task description cannot be empty.');
+      setEditError(t.sessionLog.errTaskEmpty);
       return;
     }
 
@@ -102,13 +112,13 @@ export function TimeLogList({
       !Number.isInteger(parsedDuration) ||
       parsedDuration < APP_CONFIG.validation.minDurationMinutes
     ) {
-      setEditError('Duration must be at least 1 minute.');
+      setEditError(t.sessionLog.errMinDuration);
       return;
     }
 
     if (parsedDuration > APP_CONFIG.validation.maxDurationMinutes) {
       setEditError(
-        `Duration cannot exceed ${APP_CONFIG.validation.maxDurationMinutes} minutes.`,
+        t.sessionLog.errMaxDuration(APP_CONFIG.validation.maxDurationMinutes),
       );
       return;
     }
@@ -131,7 +141,9 @@ export function TimeLogList({
       setEditingId(null);
       setEditError(null);
     } catch (error) {
-      setEditError(error instanceof Error ? error.message : 'Failed to update entry.');
+      setEditError(
+        error instanceof Error ? error.message : t.sessionLog.errUpdateFailed,
+      );
     } finally {
       setBusyId(null);
     }
@@ -158,10 +170,14 @@ export function TimeLogList({
             id="session-log-heading"
             className="font-display text-lg font-bold text-[#0F172A] dark:text-[#F8FAFC]"
           >
-            Daily Session Log
+            {t.sessionLog.heading}
           </h2>
           <p className="mt-0.5 text-sm text-slate-500 tabular-nums dark:text-slate-400">
-            {filteredEntries.length} of {entries.length} entries shown for {selectedDate}
+            {t.sessionLog.entriesCount(
+              filteredEntries.length,
+              entries.length,
+              selectedDate,
+            )}
           </p>
         </div>
 
@@ -169,10 +185,10 @@ export function TimeLogList({
           <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             type="search"
-            aria-label="Search logged tasks"
+            aria-label={t.sessionLog.searchAria}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search tasks..."
+            placeholder={t.sessionLog.searchPlaceholder}
             className="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 pr-3 pl-9 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:border-[#1D4ED8] focus:bg-white focus:outline-none dark:border-[#243656] dark:bg-[#0D1626] dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-[#60A5FA]"
           />
         </div>
@@ -182,6 +198,11 @@ export function TimeLogList({
       <div className="mt-4 flex items-center gap-1.5 overflow-x-auto pb-1">
         {['All', ...categories.map((c) => c.name)].map((catName) => {
           const isActive = categoryFilter === catName;
+          const label =
+            catName === 'All'
+              ? t.sessionLog.allFilter
+              : getDisplayCategoryName(catName, language);
+
           return (
             <button
               key={catName}
@@ -193,7 +214,7 @@ export function TimeLogList({
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900 dark:bg-[#0A1120] dark:text-slate-400 dark:hover:bg-[#192844] dark:hover:text-slate-100'
               }`}
             >
-              {catName}
+              {label}
             </button>
           );
         })}
@@ -216,13 +237,13 @@ export function TimeLogList({
         <div className="mt-4 flex flex-col items-center justify-center rounded-lg border border-dashed border-slate-200 px-4 py-10 text-center dark:border-[#243656]">
           <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
             {entries.length === 0
-              ? `No sessions logged for ${selectedDate}`
-              : 'No matching entries found'}
+              ? t.sessionLog.emptyDateTitle(selectedDate)
+              : t.sessionLog.emptySearchTitle}
           </p>
           <p className="mt-1 max-w-sm text-xs text-slate-500 dark:text-slate-400">
             {entries.length === 0
-              ? 'Start the Focus Timer above or log an offline activity manually to build your daily breakdown.'
-              : 'Try clearing the search query or switching back to the All categories filter.'}
+              ? t.sessionLog.emptyDateHint
+              : t.sessionLog.emptySearchHint}
           </p>
           {entries.length === 0 && (
             <button
@@ -230,7 +251,7 @@ export function TimeLogList({
               onClick={onFocusQuickAction}
               className="mt-4 inline-flex h-10 items-center justify-center rounded-lg bg-[#1D4ED8] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#1E40AF] whitespace-nowrap dark:bg-[#2563EB] dark:hover:bg-[#3B82F6]"
             >
-              Log First Entry
+              {t.sessionLog.logFirstEntry}
             </button>
           )}
         </div>
@@ -252,7 +273,7 @@ export function TimeLogList({
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
                     <div className="sm:col-span-3">
                       <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-400">
-                        Category
+                        {t.sessionLog.editCategory}
                       </label>
                       <select
                         value={editCategory}
@@ -261,7 +282,7 @@ export function TimeLogList({
                       >
                         {categories.map((c) => (
                           <option key={c.id} value={c.name}>
-                            {c.name}
+                            {getDisplayCategoryName(c.name, language)}
                           </option>
                         ))}
                       </select>
@@ -269,7 +290,7 @@ export function TimeLogList({
 
                     <div className="sm:col-span-5">
                       <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-400">
-                        Task
+                        {t.sessionLog.editTask}
                       </label>
                       <input
                         type="text"
@@ -281,7 +302,7 @@ export function TimeLogList({
 
                     <div className="sm:col-span-2">
                       <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-400">
-                        Start
+                        {t.sessionLog.editStart}
                       </label>
                       <input
                         type="time"
@@ -293,7 +314,7 @@ export function TimeLogList({
 
                     <div className="sm:col-span-2">
                       <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-400">
-                        Minutes
+                        {t.sessionLog.editMinutes}
                       </label>
                       <input
                         type="number"
@@ -324,7 +345,7 @@ export function TimeLogList({
                       className="inline-flex h-9 items-center gap-1 rounded-md border border-slate-200 px-3 text-xs font-medium text-slate-600 hover:bg-slate-50 dark:border-[#243656] dark:text-slate-300 dark:hover:bg-[#192844]"
                     >
                       <X className="h-3.5 w-3.5" />
-                      <span>Cancel</span>
+                      <span>{t.sessionLog.cancel}</span>
                     </button>
                     <button
                       type="button"
@@ -333,7 +354,7 @@ export function TimeLogList({
                       className="inline-flex h-9 items-center gap-1 rounded-md bg-[#1D4ED8] px-3 text-xs font-semibold text-white hover:bg-[#1E40AF] dark:bg-[#F59E0B] dark:text-[#09101D]"
                     >
                       <Check className="h-3.5 w-3.5" />
-                      <span>Save</span>
+                      <span>{t.sessionLog.save}</span>
                     </button>
                   </div>
                 </div>
@@ -361,24 +382,28 @@ export function TimeLogList({
 
                   <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 pl-3.5 text-xs text-slate-500 dark:text-slate-400">
                     <span className="font-medium text-slate-700 dark:text-slate-300">
-                      {entry.category}
+                      {getDisplayCategoryName(entry.category, language)}
                     </span>
                     <span aria-hidden="true">·</span>
                     <span className="font-mono tabular-nums">
                       {formatTimeRange(entry.startTime, entry.endTime)}
                     </span>
                     <span aria-hidden="true">·</span>
-                    <span>{entry.source === 'timer' ? 'Focus Timer' : 'Manual Log'}</span>
+                    <span>
+                      {entry.source === 'timer'
+                        ? t.sessionLog.focusTimerSource
+                        : t.sessionLog.manualLogSource}
+                    </span>
                   </div>
                 </div>
 
                 <div className="flex shrink-0 items-center gap-2 sm:gap-3">
                   <div className="text-right">
                     <p className="font-mono text-sm font-bold text-[#1E3A8A] tabular-nums dark:text-[#FBBF24]">
-                      {formatDurationMinutes(entry.durationMinutes)}
+                      {formatDurationMinutes(entry.durationMinutes, language)}
                     </p>
                     <p className="font-mono text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
-                      {entry.durationMinutes} min
+                      {entry.durationMinutes} {t.sessionLog.minSuffix}
                     </p>
                   </div>
 

@@ -24,6 +24,8 @@ export type TimerMode = 'stopwatch' | 'countdown';
 
 export type AnalyticsTab = 'daily' | 'weekly';
 
+export type LanguageCode = 'en' | 'zh';
+
 export interface CategoryItem {
   id: string;
   name: string;

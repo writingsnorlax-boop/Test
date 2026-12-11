@@ -6,15 +6,13 @@
  * Displays interactive daily target progress bars—highlighting Sleep and
  * Workouts (as well as any other category configured with a daily target
  * hours goal)—comparing logged minutes for the selected date against the user's
- * configured target hours. Supports quick inline target adjustments persisted
- * directly to SQLite.
+ * configured target hours in both English and Chinese.
  *
  * Different Use Cases:
- * 1. Sleep & Workout Goal Tracking: Shows real-time progress (e.g., `7.5h / 8h`
- *    for Sleep and `45m / 1h` for Workout) with completion percentage and clear
- *    "Target met" indicator when 100% is reached.
+ * 1. Sleep & Workout Goal Tracking: Shows real-time progress with completion
+ *    percentage and clear "Target met" / "已达标" indicator when 100% is reached.
  * 2. Quick Target Calibration: Allows inline editing of a category's daily
- *    target hours directly on the progress bar without opening a separate modal.
+ *    target hours directly on the progress bar.
  * 3. Custom Category Targets: Automatically surfaces any custom category to
  *    which the user assigns daily target hours.
  * ============================================================================
@@ -23,26 +21,36 @@
 import { Check, CheckCircle2, SlidersHorizontal, Target, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { APP_CONFIG } from '../../config.ts';
-import type { CategoryItem, TimeEntry, UpdateCategoryInput } from '../types/timeLog.ts';
+import { getDisplayCategoryName, type Translations } from '../i18n/translations.ts';
+import type {
+  CategoryItem,
+  LanguageCode,
+  TimeEntry,
+  UpdateCategoryInput,
+} from '../types/timeLog.ts';
 import { formatDurationMinutes } from '../utils/timeFormatting.ts';
 
 interface TargetProgressBarsProps {
   entries: TimeEntry[];
   categories: CategoryItem[];
   isDark: boolean;
+  language: LanguageCode;
+  t: Translations;
   onUpdateCategoryTarget: (id: string, updates: UpdateCategoryInput) => Promise<void>;
   onOpenCategoryManager: () => void;
 }
 
-function formatHoursDecimal(minutes: number): string {
+function formatHoursDecimal(minutes: number, hourUnit: string): string {
   const hours = minutes / 60;
-  return `${Math.round(hours * 10) / 10}h`;
+  return `${Math.round(hours * 10) / 10}${hourUnit}`;
 }
 
 export function TargetProgressBars({
   entries,
   categories,
   isDark,
+  language,
+  t,
   onUpdateCategoryTarget,
   onOpenCategoryManager,
 }: TargetProgressBarsProps) {
@@ -59,7 +67,6 @@ export function TargetProgressBars({
       );
     }
 
-    // Prioritize Sleep and Workout first, then any other categories with configured targets
     const withTargets = categories.filter(
       (cat) => cat.targetHours !== null && cat.targetHours > 0,
     );
@@ -121,10 +128,10 @@ export function TargetProgressBars({
             id="daily-targets-heading"
             className="font-display text-base font-bold text-[#0F172A] dark:text-[#F8FAFC]"
           >
-            Daily Target Hours
+            {t.targets.heading}
           </h3>
           <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-            Track daily goals for Sleep, Workout, and custom target categories.
+            {t.targets.subheading}
           </p>
         </div>
 
@@ -134,14 +141,14 @@ export function TargetProgressBars({
           className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 hover:text-[#1D4ED8] whitespace-nowrap dark:border-[#243656] dark:bg-[#0D1626] dark:text-slate-200 dark:hover:bg-[#192844] dark:hover:text-[#FBBF24]"
         >
           <SlidersHorizontal className="h-3.5 w-3.5" />
-          <span>Edit Targets</span>
+          <span>{t.targets.editTargets}</span>
         </button>
       </div>
 
       {trackedTargets.length === 0 ? (
         <div className="py-6 text-center">
           <p className="text-sm text-slate-600 dark:text-slate-300">
-            No daily category targets are active right now.
+            {t.targets.emptyTitle}
           </p>
           <button
             type="button"
@@ -149,7 +156,7 @@ export function TargetProgressBars({
             className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-3.5 text-xs font-semibold text-white hover:bg-[#1E40AF] dark:bg-[#F59E0B] dark:text-[#09101D]"
           >
             <Target className="h-3.5 w-3.5" />
-            <span>Set Target Hours</span>
+            <span>{t.targets.setTargetHours}</span>
           </button>
         </div>
       ) : (
@@ -160,6 +167,7 @@ export function TargetProgressBars({
               : item.category.lightColor;
             const isEditing = editingTargetId === item.category.id;
             const isSaving = savingId === item.category.id;
+            const displayCatName = getDisplayCategoryName(item.category.name, language);
 
             return (
               <div key={item.category.id} className="space-y-2">
@@ -171,12 +179,12 @@ export function TargetProgressBars({
                       style={{ backgroundColor: barColor }}
                     />
                     <span className="text-sm font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
-                      {item.category.name}
+                      {displayCatName}
                     </span>
                     {item.isMet && (
                       <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
                         <CheckCircle2 className="h-3.5 w-3.5" />
-                        <span>Target met</span>
+                        <span>{t.targets.targetMet}</span>
                       </span>
                     )}
                   </div>
@@ -186,7 +194,7 @@ export function TargetProgressBars({
                       <div className="flex items-center gap-1.5">
                         <input
                           type="number"
-                          aria-label={`Target hours for ${item.category.name}`}
+                          aria-label={displayCatName}
                           step="0.25"
                           min="0.25"
                           max={APP_CONFIG.validation.maxTargetHours}
@@ -202,12 +210,14 @@ export function TargetProgressBars({
                           }}
                           className="h-8 w-20 rounded-md border border-[#1D4ED8] bg-white px-2 text-center font-mono text-xs tabular-nums text-slate-900 focus:outline-none dark:border-[#FBBF24] dark:bg-[#0D1626] dark:text-slate-100"
                         />
-                        <span className="text-xs text-slate-500 dark:text-slate-400">h</span>
+                        <span className="text-xs text-slate-500 dark:text-slate-400">
+                          {t.targets.hourUnit}
+                        </span>
                         <button
                           type="button"
                           disabled={isSaving}
                           onClick={() => void commitInlineEdit(item.category)}
-                          aria-label="Save target hours"
+                          aria-label={t.targets.saveTarget}
                           className="flex h-8 w-8 items-center justify-center rounded-md bg-[#1D4ED8] text-white hover:bg-[#1E40AF] dark:bg-[#F59E0B] dark:text-[#09101D]"
                         >
                           <Check className="h-3.5 w-3.5" />
@@ -215,7 +225,7 @@ export function TargetProgressBars({
                         <button
                           type="button"
                           onClick={() => setEditingTargetId(null)}
-                          aria-label="Cancel editing target"
+                          aria-label={t.targets.cancelEdit}
                           className="flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 text-slate-500 hover:bg-slate-50 dark:border-[#243656] dark:text-slate-300"
                         >
                           <X className="h-3.5 w-3.5" />
@@ -225,10 +235,10 @@ export function TargetProgressBars({
                       <button
                         type="button"
                         onClick={() => startInlineEdit(item.category)}
-                        title="Click to adjust target hours"
+                        title={t.targets.clickToAdjust}
                         className="rounded-md px-1.5 py-0.5 font-mono text-xs font-semibold tabular-nums text-slate-700 transition-colors hover:bg-slate-100 hover:text-[#1D4ED8] dark:text-slate-200 dark:hover:bg-[#192844] dark:hover:text-[#FBBF24]"
                       >
-                        {formatDurationMinutes(item.loggedMinutes)} ({formatHoursDecimal(item.loggedMinutes)}) / {item.targetHours}h · {item.percentage}%
+                        {formatDurationMinutes(item.loggedMinutes, language)} ({formatHoursDecimal(item.loggedMinutes, t.units.hourShort)}) / {item.targetHours}{t.units.hourShort} · {item.percentage}%
                       </button>
                     )}
                   </div>
@@ -237,7 +247,7 @@ export function TargetProgressBars({
                 {/* Progress Bar Track */}
                 <div
                   role="progressbar"
-                  aria-label={`${item.category.name} target hours progress`}
+                  aria-label={displayCatName}
                   aria-valuenow={item.percentage}
                   aria-valuemin={0}
                   aria-valuemax={100}

@@ -20,6 +20,8 @@
  * ============================================================================
  */
 
+import type { LanguageCode } from '../types/timeLog.ts';
+
 export function getLocalTodayDateString(): string {
   const now = new Date();
   const year = now.getFullYear();
@@ -40,7 +42,10 @@ export function shiftDateString(dateStr: string, deltaDays: number): string {
   return `${nextYear}-${nextMonth}-${nextDay}`;
 }
 
-export function formatFriendlyDateLabel(dateStr: string): string {
+export function formatFriendlyDateLabel(
+  dateStr: string,
+  language: LanguageCode = 'en',
+): string {
   const today = getLocalTodayDateString();
   const yesterday = shiftDateString(today, -1);
   const tomorrow = shiftDateString(today, 1);
@@ -50,16 +55,23 @@ export function formatFriendlyDateLabel(dateStr: string): string {
     return dateStr;
   }
   const date = new Date(year, month - 1, day);
-  const formatted = date.toLocaleDateString(undefined, {
+  const locale = language === 'zh' ? 'zh-CN' : undefined;
+  const formatted = date.toLocaleDateString(locale, {
     weekday: 'short',
     month: 'short',
     day: 'numeric',
     year: 'numeric',
   });
 
-  if (dateStr === today) return `Today · ${formatted}`;
-  if (dateStr === yesterday) return `Yesterday · ${formatted}`;
-  if (dateStr === tomorrow) return `Tomorrow · ${formatted}`;
+  if (dateStr === today) {
+    return `${language === 'zh' ? '今天' : 'Today'} · ${formatted}`;
+  }
+  if (dateStr === yesterday) {
+    return `${language === 'zh' ? '昨天' : 'Yesterday'} · ${formatted}`;
+  }
+  if (dateStr === tomorrow) {
+    return `${language === 'zh' ? '明天' : 'Tomorrow'} · ${formatted}`;
+  }
   return formatted;
 }
 
@@ -79,10 +91,19 @@ export function formatClockDisplay(totalSeconds: number): string {
   return `${mm}:${ss}`;
 }
 
-export function formatDurationMinutes(minutes: number): string {
+export function formatDurationMinutes(
+  minutes: number,
+  language: LanguageCode = 'en',
+): string {
   const safeMinutes = Math.max(0, Math.round(minutes));
   const hours = Math.floor(safeMinutes / 60);
   const mins = safeMinutes % 60;
+
+  if (language === 'zh') {
+    if (hours === 0) return `${mins}分钟`;
+    if (mins === 0) return `${hours}小时`;
+    return `${hours}小时${mins}分钟`;
+  }
 
   if (hours === 0) {
     return `${mins}m`;

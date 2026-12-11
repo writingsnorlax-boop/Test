@@ -5,15 +5,16 @@
  * What this feature is about:
  * Coordinates the entire Daily Time & Focus Log user experience: manages the
  * active Date Selector (defaulting to today), loads custom categories and daily
- * target hours from SQLite, switches cleanly between Daily View (Target Hours
- * Bars, Daily Analytics, Session Log) and Weekly View (7-Day Comparison), and
- * connects the Focus Timer and Manual Quick-Log Form to persistent storage.
+ * target hours, manages English / Chinese bilingual switching, switches cleanly
+ * between Daily View (Target Hours Bars, Daily Analytics, Session Log) and
+ * Weekly View (7-Day Comparison), and connects the Focus Timer and Manual
+ * Quick-Log Form to persistent storage.
  *
  * Different Use Cases:
  * 1. Live Focus & Manual Logging: Automatically updates daily/weekly logs,
  *    Sleep/Workout target progress bars, and charts as sessions are saved.
- * 2. Custom Categories & Targets: Opens the Category & Targets Manager modal
- *    to add/edit categories and calibrate Sleep/Workout daily hour goals.
+ * 2. Bilingual UI Switching: One-click Chinese / English toggle updates all
+ *    views, charts, dates, and toast confirmations dynamically.
  * 3. 7-Day Weekly Comparison Tab: Compares total hours, Sleep averages, and
  *    Workout consistency across the trailing 7 days ending on `selectedDate`.
  * ============================================================================
@@ -32,8 +33,10 @@ import { TimeLogList } from './components/TimeLogList.tsx';
 import { ToastContainer } from './components/ToastContainer.tsx';
 import { WeeklyAnalyticsPanel } from './components/WeeklyAnalyticsPanel.tsx';
 import { useFocusTimer } from './hooks/useFocusTimer.ts';
+import { useLanguage } from './hooks/useLanguage.ts';
 import { useTheme } from './hooks/useTheme.ts';
 import { useToast } from './hooks/useToast.ts';
+import { getDisplayCategoryName } from './i18n/translations.ts';
 import {
   createCategory,
   deleteCategory,
@@ -86,6 +89,7 @@ export default function App() {
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState<boolean>(false);
 
   const { isDark, toggleTheme } = useTheme();
+  const { language, toggleLanguage, t } = useLanguage();
   const { toasts, showToast, dismissToast } = useToast();
 
   const loadCategories = useCallback(async () => {
@@ -108,14 +112,14 @@ export default function App() {
         setEntries(loaded);
       } catch (error) {
         const message =
-          error instanceof Error ? error.message : 'Unable to load daily time logs.';
+          error instanceof Error ? error.message : t.toasts.loadLogsErrorDefault;
         setLoadError(message);
-        showToast('Could not load logs', message, 'error');
+        showToast(t.toasts.loadLogsErrorTitle, message, 'error');
       } finally {
         setIsLoadingDaily(false);
       }
     },
-    [showToast],
+    [showToast, t.toasts.loadLogsErrorDefault, t.toasts.loadLogsErrorTitle],
   );
 
   const loadWeeklyEntries = useCallback(
@@ -130,13 +134,13 @@ export default function App() {
         setWeeklyEntries(loaded);
       } catch (error) {
         const message =
-          error instanceof Error ? error.message : 'Unable to load 7-day comparison.';
-        showToast('Could not load weekly comparison', message, 'error');
+          error instanceof Error ? error.message : t.toasts.loadWeeklyErrorDefault;
+        showToast(t.toasts.loadWeeklyErrorTitle, message, 'error');
       } finally {
         setIsLoadingWeekly(false);
       }
     },
-    [showToast],
+    [showToast, t.toasts.loadWeeklyErrorDefault, t.toasts.loadWeeklyErrorTitle],
   );
 
   useEffect(() => {
@@ -182,22 +186,29 @@ export default function App() {
         void loadWeeklyEntries(selectedDate);
       }
 
-      const formattedDur = formatDurationMinutes(created.durationMinutes);
+      const formattedDur = formatDurationMinutes(created.durationMinutes, language);
+      const catLabel = getDisplayCategoryName(created.category, language);
+
       if (options?.completedAutomatically) {
         showToast(
-          'Focus countdown complete',
-          `Logged ${created.category} · ${created.taskName} (${formattedDur})`,
+          t.toasts.countdownCompleteTitle,
+          t.toasts.loggedSummary(catLabel, created.taskName, formattedDur),
           'success',
         );
       } else {
         showToast(
-          'Session logged',
-          `${created.category} · ${created.taskName} (${formattedDur}) saved to ${created.entryDate}.`,
+          t.toasts.sessionLoggedTitle,
+          t.toasts.savedToDateSummary(
+            catLabel,
+            created.taskName,
+            formattedDur,
+            created.entryDate,
+          ),
           'success',
         );
       }
     },
-    [activeTab, loadWeeklyEntries, selectedDate, showToast],
+    [activeTab, language, loadWeeklyEntries, selectedDate, showToast, t.toasts],
   );
 
   const focusTimer = useFocusTimer({
@@ -205,8 +216,11 @@ export default function App() {
       await handleSaveEntry(payload, { completedAutomatically });
     },
     onValidationError: (message) => {
-      showToast('Unable to log session', message, 'error');
+      showToast(t.toasts.unableLogTitle, message, 'error');
     },
+    zeroSecondErrorMessage: t.toasts.zeroSecondTimerError,
+    buildFallbackTaskName: (catName) =>
+      t.timer.focusSessionFallback(getDisplayCategoryName(catName, language)),
   });
 
   // Ensure active timer category stays valid if user renames or deletes a category
@@ -238,12 +252,16 @@ export default function App() {
         void loadWeeklyEntries(selectedDate);
       }
       showToast(
-        'Entry updated',
-        `${updated.category} · ${updated.taskName} (${formatDurationMinutes(updated.durationMinutes)})`,
+        t.toasts.entryUpdatedTitle,
+        t.toasts.loggedSummary(
+          getDisplayCategoryName(updated.category, language),
+          updated.taskName,
+          formatDurationMinutes(updated.durationMinutes, language),
+        ),
         'success',
       );
     },
-    [activeTab, loadWeeklyEntries, selectedDate, showToast],
+    [activeTab, language, loadWeeklyEntries, selectedDate, showToast, t.toasts],
   );
 
   const handleDeleteEntry = useCallback(
@@ -255,21 +273,27 @@ export default function App() {
         void loadWeeklyEntries(selectedDate);
       }
       showToast(
-        'Entry removed',
-        target ? `Removed "${target.taskName}".` : 'Session deleted from log.',
+        t.toasts.entryRemovedTitle,
+        target
+          ? t.toasts.entryRemovedDesc(target.taskName)
+          : t.toasts.entryRemovedGeneric,
         'info',
       );
     },
-    [activeTab, entries, loadWeeklyEntries, selectedDate, showToast],
+    [activeTab, entries, loadWeeklyEntries, selectedDate, showToast, t.toasts],
   );
 
   const handleCreateCategory = useCallback(
     async (input: CreateCategoryInput) => {
       const created = await createCategory(input);
       setCategories((prev) => [...prev, created]);
-      showToast('Category added', `"${created.name}" is now available.`, 'success');
+      showToast(
+        t.toasts.categoryAddedTitle,
+        t.toasts.categoryAddedDesc(getDisplayCategoryName(created.name, language)),
+        'success',
+      );
     },
-    [showToast],
+    [language, showToast, t.toasts],
   );
 
   const handleUpdateCategory = useCallback(
@@ -280,7 +304,6 @@ export default function App() {
         prev.map((item) => (item.id === id ? updated : item)),
       );
 
-      // Refresh entries if category name changed so logs reflect the rename immediately
       if (prevCategory && prevCategory.name !== updated.name) {
         if (focusTimer.category === prevCategory.name) {
           focusTimer.setCategory(updated.name);
@@ -288,9 +311,13 @@ export default function App() {
         await refreshVisibleLogs();
       }
 
-      showToast('Category updated', `Saved changes for "${updated.name}".`, 'success');
+      showToast(
+        t.toasts.categoryUpdatedTitle,
+        t.toasts.categoryUpdatedDesc(getDisplayCategoryName(updated.name, language)),
+        'success',
+      );
     },
-    [categories, focusTimer, refreshVisibleLogs, showToast],
+    [categories, focusTimer, language, refreshVisibleLogs, showToast, t.toasts],
   );
 
   const handleDeleteCategory = useCallback(
@@ -299,22 +326,32 @@ export default function App() {
       await deleteCategory(id);
       setCategories((prev) => prev.filter((item) => item.id !== id));
       showToast(
-        'Category removed',
-        target ? `Removed "${target.name}".` : 'Category deleted.',
+        t.toasts.categoryRemovedTitle,
+        target
+          ? t.toasts.categoryRemovedDesc(getDisplayCategoryName(target.name, language))
+          : t.toasts.categoryRemovedGeneric,
         'info',
       );
     },
-    [categories, showToast],
+    [categories, language, showToast, t.toasts],
   );
 
   const handleExportCsv = useCallback(() => {
     if (entries.length === 0) {
-      showToast('Nothing to export', `No logged sessions found for ${selectedDate}.`, 'info');
+      showToast(
+        t.toasts.nothingExportTitle,
+        t.toasts.nothingExportDesc(selectedDate),
+        'info',
+      );
       return;
     }
     const filename = exportEntriesToCsv(entries, selectedDate);
-    showToast('CSV exported', `Downloaded ${filename} (${entries.length} entries).`, 'success');
-  }, [entries, selectedDate, showToast]);
+    showToast(
+      t.toasts.csvExportedTitle,
+      t.toasts.csvExportedDesc(filename, entries.length),
+      'success',
+    );
+  }, [entries, selectedDate, showToast, t.toasts]);
 
   const scrollToQuickLog = useCallback(() => {
     const input = document.getElementById('manual-task-description');
@@ -336,6 +373,9 @@ export default function App() {
         onSelectDate={setSelectedDate}
         isDark={isDark}
         onToggleTheme={toggleTheme}
+        language={language}
+        onToggleLanguage={toggleLanguage}
+        t={t}
         onExportCsv={handleExportCsv}
         hasEntries={entries.length > 0}
       />
@@ -352,7 +392,7 @@ export default function App() {
               onClick={() => void loadDailyEntries(selectedDate)}
               className="shrink-0 rounded-md bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700"
             >
-              Retry
+              {t.toasts.retry}
             </button>
           </div>
         )}
@@ -364,6 +404,8 @@ export default function App() {
               mode={focusTimer.mode}
               category={focusTimer.category}
               categories={categories}
+              language={language}
+              t={t}
               taskName={focusTimer.taskName}
               countdownMinutes={focusTimer.countdownMinutes}
               isRunning={focusTimer.isRunning}
@@ -387,6 +429,8 @@ export default function App() {
             <ManualQuickLogForm
               selectedDate={selectedDate}
               categories={categories}
+              language={language}
+              t={t}
               onAddEntry={handleManualAdd}
               onOpenCategoryManager={() => setIsCategoryModalOpen(true)}
             />
@@ -412,7 +456,7 @@ export default function App() {
                       : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
                   }`}
                 >
-                  Daily View
+                  {t.tabs.dailyView}
                 </button>
                 <button
                   type="button"
@@ -425,7 +469,7 @@ export default function App() {
                       : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
                   }`}
                 >
-                  Weekly View (7 Days)
+                  {t.tabs.weeklyView}
                 </button>
               </div>
 
@@ -435,7 +479,7 @@ export default function App() {
                 className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 hover:text-[#1D4ED8] whitespace-nowrap dark:border-[#243656] dark:bg-[#0D1626] dark:text-slate-200 dark:hover:bg-[#192844] dark:hover:text-[#FBBF24]"
               >
                 <SlidersHorizontal className="h-3.5 w-3.5" />
-                <span>Categories & Targets</span>
+                <span>{t.tabs.categoriesAndTargets}</span>
               </button>
             </div>
 
@@ -445,6 +489,8 @@ export default function App() {
                   entries={entries}
                   categories={categories}
                   isDark={isDark}
+                  language={language}
+                  t={t}
                   onUpdateCategoryTarget={handleUpdateCategory}
                   onOpenCategoryManager={() => setIsCategoryModalOpen(true)}
                 />
@@ -454,6 +500,8 @@ export default function App() {
                   categories={categories}
                   isDark={isDark}
                   isLoading={isLoadingDaily}
+                  language={language}
+                  t={t}
                 />
 
                 <TimeLogList
@@ -461,6 +509,8 @@ export default function App() {
                   categories={categories}
                   isLoading={isLoadingDaily}
                   isDark={isDark}
+                  language={language}
+                  t={t}
                   selectedDate={selectedDate}
                   onUpdateEntry={handleUpdateEntry}
                   onDeleteEntry={handleDeleteEntry}
@@ -474,6 +524,8 @@ export default function App() {
                 categories={categories}
                 isDark={isDark}
                 isLoading={isLoadingWeekly}
+                language={language}
+                t={t}
                 onSelectDayFromChart={handleSelectDayFromWeeklyChart}
               />
             )}
@@ -484,6 +536,8 @@ export default function App() {
       <CategoryManagerModal
         isOpen={isCategoryModalOpen}
         isDark={isDark}
+        language={language}
+        t={t}
         categories={categories}
         onClose={() => setIsCategoryModalOpen(false)}
         onCreateCategory={handleCreateCategory}
