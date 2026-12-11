@@ -15,72 +15,100 @@
  * ============================================================================
  */
 
-import { APP_CONFIG } from '../../config.ts';
 import type {
   CreateTimeEntryInput,
   TimeEntry,
   UpdateTimeEntryInput,
 } from '../types/timeLog.ts';
 
-async function parseJsonResponse<T>(response: Response): Promise<T> {
-  const payload = (await response.json().catch(() => ({}))) as { error?: string } & T;
-  if (!response.ok) {
-    throw new Error(payload.error || `Request failed with status ${response.status}`);
+export const ENTRIES_STORAGE_KEY = 'daily_time_focus_entries_v1';
+
+export function readStoredEntries(): TimeEntry[] {
+  try {
+    const raw = localStorage.getItem(ENTRIES_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
   }
-  return payload;
+}
+
+export function writeStoredEntries(entries: TimeEntry[]): void {
+  localStorage.setItem(ENTRIES_STORAGE_KEY, JSON.stringify(entries));
+}
+
+function generateId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `entry_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
 }
 
 export async function fetchEntriesByDate(date: string): Promise<TimeEntry[]> {
-  const response = await fetch(
-    `${APP_CONFIG.apiBasePath}/entries?date=${encodeURIComponent(date)}`,
-  );
-  const data = await parseJsonResponse<{ entries: TimeEntry[] }>(response);
-  return data.entries;
+  const all = readStoredEntries();
+  return all
+    .filter((entry) => entry.entryDate === date)
+    .sort((a, b) => a.startTime.localeCompare(b.startTime));
 }
 
 export async function fetchEntriesByDateRange(
   startDate: string,
   endDate: string,
 ): Promise<TimeEntry[]> {
-  const response = await fetch(
-    `${APP_CONFIG.apiBasePath}/entries/range?start=${encodeURIComponent(startDate)}&end=${encodeURIComponent(endDate)}`,
-  );
-  const data = await parseJsonResponse<{ entries: TimeEntry[] }>(response);
-  return data.entries;
+  const all = readStoredEntries();
+  return all
+    .filter((entry) => entry.entryDate >= startDate && entry.entryDate <= endDate)
+    .sort((a, b) => a.startTime.localeCompare(b.startTime));
 }
 
 export async function createTimeEntry(input: CreateTimeEntryInput): Promise<TimeEntry> {
-  const response = await fetch(`${APP_CONFIG.apiBasePath}/entries`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(input),
-  });
-  const data = await parseJsonResponse<{ entry: TimeEntry }>(response);
-  return data.entry;
+  const all = readStoredEntries();
+  const newEntry: TimeEntry = {
+    id: generateId(),
+    entryDate: input.entryDate,
+    category: input.category,
+    taskName: input.taskName,
+    startTime: input.startTime,
+    endTime: input.endTime,
+    durationMinutes: Math.max(1, Math.round(input.durationMinutes)),
+    source: input.source,
+    createdAt: new Date().toISOString(),
+  };
+
+  all.push(newEntry);
+  writeStoredEntries(all);
+  return newEntry;
 }
 
 export async function updateTimeEntry(
   id: string,
   updates: UpdateTimeEntryInput,
 ): Promise<TimeEntry> {
-  const response = await fetch(
-    `${APP_CONFIG.apiBasePath}/entries/${encodeURIComponent(id)}`,
-    {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(updates),
-    },
-  );
-  const data = await parseJsonResponse<{ entry: TimeEntry }>(response);
-  return data.entry;
+  const all = readStoredEntries();
+  const index = all.findIndex((item) => item.id === id);
+
+  if (index === -1) {
+    throw new Error('Time entry not found.');
+  }
+
+  const updated: TimeEntry = {
+    ...all[index],
+    ...updates,
+    durationMinutes:
+      updates.durationMinutes !== undefined
+        ? Math.max(1, Math.round(updates.durationMinutes))
+        : all[index].durationMinutes,
+  };
+
+  all[index] = updated;
+  writeStoredEntries(all);
+  return updated;
 }
 
 export async function deleteTimeEntry(id: string): Promise<void> {
-  const response = await fetch(
-    `${APP_CONFIG.apiBasePath}/entries/${encodeURIComponent(id)}`,
-    {
-      method: 'DELETE',
-    },
-  );
-  await parseJsonResponse<{ deleted: boolean }>(response);
+  const all = readStoredEntries();
+  const filtered = all.filter((item) => item.id !== id);
+  writeStoredEntries(filtered);
 }
+
